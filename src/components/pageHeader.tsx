@@ -9,12 +9,14 @@ export function PageHeader({
 	backHref,
 	action,
 	children,
+	centerTitle = false,
 }: {
 	eyebrow: string;
 	title: string;
 	backHref?: string;
 	action?: ReactNode;
 	children?: ReactNode;
+	centerTitle?: boolean;
 }) {
 	return (
 		<header className="sticky top-0 z-6 overflow-hidden rounded-b-[26px] bg-[color-mix(in_srgb,var(--accent)_30%,var(--background))] px-5 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-4.5 text-foreground">
@@ -25,7 +27,7 @@ export function PageHeader({
 				aria-hidden="true"
 				className="pointer-events-none absolute -top-13 -right-12 size-48 opacity-10"
 			/>
-			<div className="relative flex items-center gap-3">
+			<div className={`relative flex items-center gap-3 ${centerTitle ? "lg:min-h-10" : ""}`}>
 				{backHref && (
 					<Link
 						href={backHref}
@@ -35,7 +37,7 @@ export function PageHeader({
 						<ChevronLeft size={20} aria-hidden="true" />
 					</Link>
 				)}
-				<div className="relative min-w-0 flex-1">
+				<div className={`relative min-w-0 flex-1 ${centerTitle ? "lg:absolute lg:left-1/2 lg:w-[calc(100%-7rem)] lg:-translate-x-1/2 lg:text-center" : ""}`}>
 					<p className="text-[13px] text-muted-foreground">{eyebrow}</p>
 					<h1 className="truncate text-[21px] font-bold tracking-[-0.3px]">
 						{title}

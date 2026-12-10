@@ -61,16 +61,17 @@ export function UserDetailPage({
 	const drafter = lbyImporters[memberId] ?? false;
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
+		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))] lg:max-w-6xl">
 			<Tabs value={activeTab} onValueChange={setActiveTab} className="gap-0">
 				<PageHeader
 					eyebrow={member ? roleLabels[role] : "Pengguna"}
 					title={member?.name ?? "Detail pengguna"}
 					backHref="/admin/users"
+					centerTitle
 				>
 					<TabsList
 						aria-label="Detail pengguna"
-						className="mt-3 grid h-11 w-full grid-cols-3 rounded-xl bg-muted p-1"
+						className="mt-3 grid h-11 w-full grid-cols-3 rounded-xl bg-muted p-1 lg:mx-auto lg:max-w-xl"
 					>
 						<TabsTrigger
 							value="summary"
@@ -110,27 +111,31 @@ export function UserDetailPage({
 							</p>
 						)}
 						<TabsContent value="summary">
+							<div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
 							<MemberScanOverview memberId={memberId} />
-							<div className="flex items-center justify-between px-4">
-								<h2 className="font-bold">Aktivitas terbaru</h2>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									className="rounded-full"
-									onClick={() => setActiveTab("activity")}
-								>
-									Lihat semua
-								</Button>
+							<div className="lg:pt-4">
+								<div className="flex items-center justify-between px-4">
+									<h2 className="font-bold">Aktivitas terbaru</h2>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										className="rounded-full"
+										onClick={() => setActiveTab("activity")}
+									>
+										Lihat semua
+									</Button>
+								</div>
+								<div className="mx-4 mt-3">
+									<ActivityList
+										history={activity?.slice(0, 4) ?? null}
+										illustration="folder"
+									/>
+								</div>
 							</div>
-							<div className="mx-4 mt-3">
-								<ActivityList
-									history={activity?.slice(0, 4) ?? null}
-									illustration="folder"
-								/>
 							</div>
 						</TabsContent>
-						<TabsContent value="activity" className="mt-4 px-4">
+						<TabsContent value="activity" className="mt-4 px-4 lg:mx-auto lg:w-full lg:max-w-4xl">
 							<ActivityList history={activity} illustration="trackerprod" />
 							{hasMoreActivity && (
 								<div className="mt-4 space-y-2">
@@ -176,7 +181,7 @@ export function UserDetailPage({
 								</div>
 							)}
 						</TabsContent>
-						<TabsContent value="access" className="mt-4 px-4">
+						<TabsContent value="access" className="mt-4 px-4 lg:mx-auto lg:w-full lg:max-w-2xl">
 							<AccessEditor
 								key={memberId}
 								memberId={memberId}

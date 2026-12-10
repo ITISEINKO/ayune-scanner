@@ -6,8 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useEndProjectSelection } from "@/hooks/use-project-selection";
 import type { SelectedProject } from "@/types/project";
+import type { ReactNode } from "react";
 
-export function ProjectScope({ project }: { project: SelectedProject }) {
+export function ProjectScope({
+	project,
+	children,
+}: {
+	project: SelectedProject;
+	children?: ReactNode;
+}) {
 	const router = useRouter();
 	const endSelection = useEndProjectSelection();
 	return (
@@ -21,9 +28,11 @@ export function ProjectScope({ project }: { project: SelectedProject }) {
 			<div className="relative z-10">
 				<div className="items-start justify-between gap-3">
 					<div className="flex items-center justify-between mb-2">
-						<p className="text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-							Project aktif
-						</p>
+						<div className="min-w-0">
+							<p className="wrap-break-word text-xl leading-6 max-w-sm font-extrabold tracking-tight">
+								{project.name ?? project.custom_id ?? project.task_id}
+							</p>
+						</div>
 						<Button
 							variant="secondary"
 							size="icon-sm"
@@ -41,16 +50,7 @@ export function ProjectScope({ project }: { project: SelectedProject }) {
 						</Button>
 					</div>
 
-					<div className="min-w-0">
-						<p className="wrap-break-word text-xl leading-6 max-w-sm font-extrabold tracking-tight">
-							{project.name ?? project.custom_id ?? project.task_id}
-						</p>
-						{project.name && (
-							<p className="mt-1 text-xs font-medium text-muted-foreground">
-								{project.custom_id ?? project.task_id}
-							</p>
-						)}
-					</div>
+					{children}
 				</div>
 			</div>
 		</section>

@@ -1,5 +1,8 @@
+"use client";
+
 import { PageHeader } from "@/components/pageHeader";
 import Link from "next/link";
+import { useTheme } from "next-themes";
 import {
 	Box,
 	ChevronRight,
@@ -10,6 +13,7 @@ import {
 } from "lucide-react";
 
 export default function Settings() {
+	const { resolvedTheme, setTheme } = useTheme();
 	const groups = [
 		{
 			title: "Kelola",
@@ -54,9 +58,9 @@ export default function Settings() {
 	];
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
+		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))] lg:max-w-6xl">
 			<PageHeader eyebrow="Admin" title="Pengaturan" />
-			<div className="px-4 pt-4">
+			<div className="px-4 pt-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
 				{groups.map((group) => (
 					<section
 						key={group.title}
@@ -87,6 +91,20 @@ export default function Settings() {
 												aria-hidden="true"
 												className="shrink-0 text-muted-foreground"
 											/>
+										) : title === "Tampilan" ? (
+											<button
+												type="button"
+												role="switch"
+												aria-label="Tema gelap"
+												aria-checked={resolvedTheme === "dark"}
+												disabled={!resolvedTheme}
+												onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+												className="flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+											>
+												<span className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors ${resolvedTheme === "dark" ? "bg-primary" : "bg-muted-foreground"}`}>
+													<span className={`size-5 rounded-full bg-background shadow-sm transition-transform ${resolvedTheme === "dark" ? "translate-x-5" : ""}`} />
+												</span>
+											</button>
 										) : (
 											<span className="text-xs text-muted-foreground">
 												Segera hadir

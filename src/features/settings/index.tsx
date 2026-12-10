@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Info } from "lucide-react";
+import { Info, Search } from "lucide-react";
 import { PageHeader } from "@/components/pageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,23 +71,28 @@ export const SettingPage = () => {
 		);
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))]">
+		<main className="mx-auto min-h-dvh max-w-120 bg-background pb-[calc(100px+env(safe-area-inset-bottom,0px))] lg:max-w-6xl">
 			<PageHeader
 				eyebrow="Settings"
 				title="Pengguna & aktivitas"
 				backHref="/admin/settings"
-			/>
+			>
+				<div className="relative z-10 mt-4">
+					<Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+					<Input
+						type="search"
+						aria-label="Cari nama"
+						value={search}
+						onChange={(event) => setSearch(event.target.value)}
+						placeholder="Cari nama"
+						className="min-h-10 rounded-xl border-border bg-card pl-9 text-base shadow-sm"
+					/>
+				</div>
+			</PageHeader>
 			<section className="px-4 pt-4" aria-label="Pengguna dan aktivitas">
 				<p className="mb-5 text-sm text-muted-foreground">
 					Ringkasan aktivitas scan dan akses pengguna.
 				</p>
-				<Input
-					aria-label="Cari nama"
-					value={search}
-					onChange={(event) => setSearch(event.target.value)}
-					placeholder="Cari nama"
-					className="h-12 rounded-[14px] bg-card px-3.5 text-sm"
-				/>
 				<div
 					className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1"
 					aria-label="Filter akses"
@@ -136,14 +141,14 @@ export const SettingPage = () => {
 					<div
 						role="status"
 						aria-label="Loading members"
-						className="mt-4 space-y-2"
+						className="mt-4 space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0"
 					>
 						{Array.from({ length: 5 }, (_, index) => (
 							<Skeleton key={index} className="h-17 rounded-[20px]" />
 						))}
 					</div>
 				) : filteredMembers.length ? (
-					<div className="mt-4 divide-y overflow-hidden rounded-[20px] border border-border/60 bg-card">
+					<div className="mt-4 divide-y overflow-hidden rounded-[20px] border border-border/60 bg-card lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:border-0 lg:bg-transparent">
 						{filteredMembers.map((member) => {
 							const role = roles[member.id] ?? "MEMBER";
 							const selectedStatuses = permissions[member.id] ?? [];
@@ -164,7 +169,7 @@ export const SettingPage = () => {
 								<Link
 									key={member.id}
 									href={`/admin/users/${encodeURIComponent(member.id)}`}
-									className="flex min-h-17 w-full items-center gap-3 px-3.5 py-2.75 text-left hover:bg-muted focus-visible:relative focus-visible:outline-2 focus-visible:outline-primary"
+									className="flex min-h-17 min-w-0 w-full items-center gap-3 px-3.5 py-2.75 text-left hover:bg-muted focus-visible:relative focus-visible:outline-2 focus-visible:outline-primary lg:rounded-[20px] lg:border lg:border-border/60 lg:bg-card"
 									aria-label={`Lihat detail ${member.name}`}
 								>
 									<span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-muted text-[13px] font-bold">

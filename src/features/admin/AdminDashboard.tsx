@@ -34,9 +34,9 @@ import type { AdminDashboardData, OverviewMember } from "@/lib/adminOverview";
 import { STATUS_COLOR_CONFIG } from "@/lib/colorStatusConfig";
 import { PPIC_STATUSES } from "@/types/ppic";
 
-const MemberScanOverview = dynamic(() =>
-	import("@/features/settings/MemberScanOverview").then(
-		(module) => module.MemberScanOverview,
+const MemberTodayScan = dynamic(() =>
+	import("@/features/admin/MemberTodayScan").then(
+		(module) => module.MemberTodayScan,
 	),
 );
 
@@ -90,7 +90,7 @@ export function AdminDashboard({
 	if (!data)
 		return (
 			<main
-				className="mx-auto min-h-dvh max-w-lg space-y-4 p-4 pb-28"
+				className="mx-auto min-h-dvh max-w-lg space-y-4 p-4 pb-28 lg:max-w-6xl"
 				aria-busy={isFetching}
 			>
 				<h1 className="mt-6 text-[27px] font-extrabold">Dashboard produksi</h1>
@@ -190,7 +190,7 @@ function AdminDashboardContent({
 	}).format(now);
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-lg bg-background pb-28">
+		<main className="mx-auto min-h-dvh max-w-lg bg-background pb-28 lg:max-w-6xl">
 			<PageHeader
 				eyebrow={date}
 				title="Dashboard produksi"
@@ -234,14 +234,14 @@ function AdminDashboardContent({
 				</p>
 			</div>
 
-			<div className="space-y-4 px-4 pt-4" aria-busy={refreshing}>
+			<div className="space-y-4 px-4 pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-4 lg:space-y-0" aria-busy={refreshing}>
 				{(!projectsReady ||
 					!teamReady ||
 					dailyScans === null ||
 					refreshError) && (
 					<div
 						role="alert"
-						className="rounded-2xl border border-border p-4 text-sm"
+						className="rounded-2xl border border-border p-4 text-sm lg:col-span-12"
 					>
 						<p>
 							{refreshError
@@ -266,7 +266,7 @@ function AdminDashboardContent({
 				)}
 				<Link
 					href="/admin/projects"
-					className="block rounded-3xl bg-primary p-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					className="block rounded-3xl bg-primary p-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:col-span-4 lg:h-full"
 				>
 					<h2 className="text-sm font-bold text-primary-foreground/75">
 						Barang tercatat
@@ -320,7 +320,7 @@ function AdminDashboardContent({
 
 				<section
 					aria-label="Aktivitas scan tim"
-					className="grid grid-cols-3 gap-2.5"
+					className="grid grid-cols-3 gap-2.5 lg:col-span-8 lg:h-full"
 				>
 					<article className="flex min-w-0 flex-col rounded-xl bg-card p-3.5">
 						<h2 className="min-h-10 text-xs font-bold leading-4 text-muted-foreground">
@@ -374,7 +374,7 @@ function AdminDashboardContent({
 					</article>
 				</section>
 
-				<section aria-labelledby="daily-scans-heading">
+				<section aria-labelledby="daily-scans-heading" className="min-w-0 lg:col-span-8">
 					<div className="mb-2 flex items-center justify-between gap-2 px-1">
 						<h2
 							id="daily-scans-heading"
@@ -528,9 +528,9 @@ function AdminDashboardContent({
 				<section
 					id="team-today"
 					aria-labelledby="team-heading"
-					className="scroll-mt-4"
+					className="scroll-mt-4 lg:col-span-4"
 				>
-					<div className="mb-2 flex items-center justify-between px-1 text-xs font-bold text-muted-foreground">
+					<div className="mb-2 flex items-center justify-between px-1 text-xs font-bold text-muted-foreground lg:h-8">
 						<h2 id="team-heading" className="tracking-wide uppercase">
 							Tim hari ini
 						</h2>
@@ -602,11 +602,11 @@ function AdminDashboardContent({
 				<DrawerContent className="[--drawer-inset:0px]! mx-auto max-w-lg rounded-t-3xl bg-background">
 					<DrawerHeader className="text-left">
 						<DrawerTitle>{selectedMember?.name}</DrawerTitle>
-						<DrawerDescription>Aktivitas scan anggota tim</DrawerDescription>
+						<DrawerDescription>Aktivitas scan hari ini</DrawerDescription>
 					</DrawerHeader>
 					<div className="overflow-y-auto">
 						{selectedMember && (
-							<MemberScanOverview
+							<MemberTodayScan
 								key={selectedMember.id}
 								memberId={selectedMember.id}
 							/>

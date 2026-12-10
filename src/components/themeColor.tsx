@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTheme } from "next-themes";
 
 export function ThemeColor({ color }: { color: string }) {
+	const { resolvedTheme } = useTheme();
 	useEffect(() => {
 		const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 		if (!meta) return;
@@ -14,6 +16,6 @@ export function ThemeColor({ color }: { color: string }) {
 		meta.content = getComputedStyle(sample).backgroundColor;
 		sample.remove();
 		return () => { meta.content = previous; };
-	}, [color]);
+	}, [color, resolvedTheme]);
 	return null;
 }

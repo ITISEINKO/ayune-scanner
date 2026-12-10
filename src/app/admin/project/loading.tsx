@@ -13,7 +13,7 @@ export default function LoadingProject() {
 		<main
 			aria-busy="true"
 			aria-label="Memuat detail project"
-			className="mx-auto min-h-dvh max-w-lg bg-muted **:data-[slot=skeleton]:opacity-60"
+			className="mx-auto min-h-dvh max-w-lg bg-muted lg:max-w-6xl **:data-[slot=skeleton]:opacity-60"
 		>
 			<div
 				className={`sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5 ${
@@ -43,8 +43,8 @@ export default function LoadingProject() {
 				<Skeleton className={`mt-2 h-3 w-36 rounded-md ${headerSkeleton}`} />
 			</header>
 
-			<div className="relative -mt-8 space-y-3 rounded-t-4xl bg-background p-4 pt-6 pb-28">
-				<section className="grid grid-cols-2 divide-x overflow-hidden rounded-[1.35rem] border border-border/40 bg-card shadow-sm">
+			<div className="relative -mt-8 space-y-3 rounded-t-4xl bg-background p-4 pt-6 pb-28 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+				<section className="grid grid-cols-2 divide-x overflow-hidden rounded-[1.35rem] border border-border/40 bg-card shadow-sm lg:col-span-2">
 					{Array.from({ length: 2 }).map((_, index) => (
 						<div key={index} className="p-4">
 							<Skeleton className="size-4" />

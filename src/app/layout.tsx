@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import ReactQueryProvider from "@/providers/ReactQueryProviders";
+import { ThemeProvider } from "next-themes";
 
 const jakartaSans = Plus_Jakarta_Sans({
 	subsets: ["latin"],
@@ -27,17 +28,19 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
 	width: "device-width",
 	initialScale: 1,
-	themeColor: "#f7f6f2",
+	themeColor: "#161510",
 };
 
 export default async function RootLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<html lang="en" className={cn("light", "font-sans", jakartaSans.variable)}>
+		<html lang="en" suppressHydrationWarning className={cn("font-sans", jakartaSans.variable)}>
 			<body>
-				<ReactQueryProvider>{children}</ReactQueryProvider>
-				<Toaster position="top-center" />
+				<ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+					<ReactQueryProvider>{children}</ReactQueryProvider>
+					<Toaster position="top-center" />
+				</ThemeProvider>
 			</body>
 		</html>
 	);

@@ -13,6 +13,7 @@ export type PublicRoomGeometry = {
 	hingeCount?: number;
 	drawerOffset?: number[];
 	drawerRails?: { position: number[]; index: number[]; matrix: number[] }[];
+	holeMatrices?: number[][];
 }[];
 export type TrialPublicModel = {
 	id: string;

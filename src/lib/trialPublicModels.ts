@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { db } from "@/lib/db";
-import type { TrialPublicModel } from "@/types/publicModel";
+import type { PublicRoomGeometry, TrialPublicModel } from "@/types/publicModel";
 
 // Trial tables are deliberately separate from the live ppic_public_* tables.
 let schema: Promise<unknown> | undefined;
@@ -32,7 +32,7 @@ export async function listTrialModels(includeStats = false) {
 	return [...models.values()];
 }
 
-export async function saveTrialModel(id: string, name: string, rooms: { id: string; name: string; data: Buffer; matches: { id: string; serial: string; number: string }[] }[], textures: { id: string; mime: string; image: Buffer }[], serialCoverageValidated = false) {
+export async function saveTrialModel(id: string, name: string, rooms: { id: string; name: string; data: Buffer; matches: { id: string; serial: string; number: string }[]; hardware?: Record<string, unknown>[] }[], textures: { id: string; mime: string; image: Buffer }[], serialCoverageValidated = false) {
 	await ensureTrialSchema();
 	if (new Set(rooms.map((room) => room.id)).size !== rooms.length || rooms.some((room) => new Set(room.matches.map((panel) => panel.id)).size !== room.matches.length)) throw new Error("DUPLICATE_MODEL_ID");
 	const payload = JSON.stringify({ name, serialCoverageValidated, rooms: rooms.map((room) => ({ ...room, data: room.data.toString("base64"), matches: [...room.matches].sort((a, b) => a.id.localeCompare(b.id)) })).sort((a, b) => a.id.localeCompare(b.id)), textures: textures.map((texture) => ({ ...texture, image: texture.image.toString("base64") })).sort((a, b) => a.id.localeCompare(b.id)) });
@@ -69,7 +69,19 @@ export async function readTrialModel(id: string, revision: string) {
 	}
 	const payload = gunzipSync(compressed, { maxOutputLength: 64 * 1024 * 1024 }).toString("utf8");
 	if (createHash("sha256").update(payload).digest("hex") !== revision) throw new Error("CHECKSUM_MISMATCH");
-	return JSON.parse(payload) as { name: string; serialCoverageValidated?: boolean; rooms: { id: string; name: string; data: string; matches: { id: string; serial: string; number: string }[] }[]; textures: { id: string; mime: string; image: string }[] };
+	return JSON.parse(payload) as { name: string; serialCoverageValidated?: boolean; rooms: { id: string; name: string; data: string; matches: { id: string; serial: string; number: string }[]; hardware?: Record<string, unknown>[] }[]; textures: { id: string; mime: string; image: string }[] };
+}
+
+export function roomGeometry(room: { data: string; hardware?: Record<string, unknown>[] }) {
+	const parts = JSON.parse(gunzipSync(Buffer.from(room.data, "base64"), { maxOutputLength: 64 * 1024 * 1024 }).toString("utf8")) as PublicRoomGeometry;
+	const byId = new Map(parts.map((part) => [part.id, part]));
+	for (const hole of room.hardware ?? []) {
+		const matrix = hole.instanceMatrix;
+		const part = typeof hole.plankId === "string" ? byId.get(hole.plankId) : undefined;
+		if (hole.className !== "BasePlankHardwareHoleModel" || !part || !Array.isArray(matrix) || matrix.length !== 16 || !matrix.every(Number.isFinite)) continue;
+		(part.holeMatrices ??= []).push(matrix);
+	}
+	return parts;
 }
 
 export async function activateTrialModel(id: string, revision: string | null, expected: string | null) {

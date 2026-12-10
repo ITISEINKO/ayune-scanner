@@ -87,7 +87,7 @@ export const SearchPanelLocationPage = ({
 							variant: "outline",
 							size: "sm",
 							className:
-								"h-10 rounded-full border-border/50 bg-card/95 px-3 shadow-sm",
+								"h-10 rounded-full border-border/50 bg-card/95 px-3 text-card-foreground shadow-sm dark:bg-card",
 						})}
 					>
 						<ArrowLeft aria-hidden="true" />

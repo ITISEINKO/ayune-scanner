@@ -262,7 +262,7 @@ export const UbahManualPage = ({
 			className={
 				serialNumber
 					? "relative mx-auto flex h-dvh max-w-lg flex-col overflow-hidden bg-neutral-50 pb-(--bottom-navigation-height) md:max-w-none dark:bg-background"
-					: "mx-auto min-h-dvh max-w-120 bg-background pb-28"
+					: "mx-auto min-h-dvh max-w-120 bg-background pb-28 lg:max-w-6xl"
 			}
 		>
 			{serialNumber ? (
@@ -294,12 +294,12 @@ export const UbahManualPage = ({
 			) : (
 				<>
 					<PageHeader eyebrow="Produksi Panel" title="Ubah status barang" />
-					<p className="px-4 pt-4 pb-5 text-sm text-muted-foreground">
+					<p className="px-4 pt-4 pb-5 text-sm text-muted-foreground lg:mx-auto lg:max-w-2xl">
 						Scan Serial Number untuk menampilkan lokasi item dan mengubah
 						statusnya secara manual.
 					</p>
 
-					<div className="px-4">
+					<div className="px-4 lg:mx-auto lg:max-w-2xl">
 						<Scanner onDetected={findItem} disabled={loading} />
 					</div>
 				</>

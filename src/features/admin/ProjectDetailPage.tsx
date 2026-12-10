@@ -339,7 +339,7 @@ export const ProjectDetailPage = ({
 
 	if (!currentDashboard)
 		return (
-			<main className="mx-auto min-h-dvh max-w-lg bg-muted/30 p-4 pb-28">
+			<main className="mx-auto min-h-dvh max-w-lg bg-muted/30 p-4 pb-28 lg:max-w-6xl">
 				<Link
 					href="/admin/projects"
 					className="text-sm font-semibold text-primary"
@@ -473,7 +473,7 @@ export const ProjectDetailPage = ({
 		return <CompletedProjectDetailPage dashboard={currentDashboard} />;
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-lg  bg-muted ">
+		<main className="mx-auto min-h-dvh max-w-lg bg-muted lg:max-w-6xl">
 			<ThemeColor color="var(--primary)" />
 			<div className="sticky top-0 z-30 flex min-h-16 items-center gap-3 bg-primary px-5">
 				<Link
@@ -524,7 +524,7 @@ export const ProjectDetailPage = ({
 				)}
 			</header>
 
-			<div className="relative -mt-8 space-y-3 rounded-t-4xl bg-background pb-28  p-4 pt-6">
+			<div className="relative -mt-8 space-y-3 rounded-t-4xl bg-background p-4 pt-6 pb-28 lg:space-y-4">
 				<section className="flex items-center justify-between gap-3 rounded-2xl bg-card p-4">
 					<div className="min-w-0">
 						<h2 className="text-sm font-extrabold">
@@ -589,95 +589,142 @@ export const ProjectDetailPage = ({
 						</div>
 					</div>
 				</section>
-				<div>
-					<div>
-						<div className="flex items-center justify-between gap-3">
-							<p className="text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase">
-								Progres Item
-							</p>
-						</div>
-
-						<ChartContainer
-							config={STATUS_COLOR_CONFIG}
-							className="mx-auto mt-2 aspect-2/1 max-h-45 w-full max-w-90"
-						>
-							<PieChart>
-								<Pie
-									data={trackingChartData}
-									dataKey="value"
-									nameKey="status"
-									startAngle={180}
-									endAngle={0}
-									cy="80%"
-									innerRadius={78}
-									outerRadius={118}
-									cornerRadius={5}
-									className="stroke-card stroke-2"
-								>
-									<Label
-										content={({ viewBox }) => {
-											if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-												return (
-													<text
-														x={viewBox.cx}
-														y={viewBox.cy}
-														textAnchor="middle"
-														stroke="none"
-													>
-														<tspan
+				<div className="flex min-w-0 flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+					<div className="contents lg:block lg:space-y-4">
+						<div className="order-1 lg:rounded-2xl lg:border lg:border-border/30 lg:bg-card lg:p-5 lg:shadow-xs">
+							<div className="flex items-center justify-between gap-3">
+								<p className="text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase">
+									Progres Item
+								</p>
+							</div>
+	
+							<ChartContainer
+								config={STATUS_COLOR_CONFIG}
+								className="mx-auto mt-2 aspect-2/1 max-h-45 w-full max-w-90"
+							>
+								<PieChart>
+									<Pie
+										data={trackingChartData}
+										dataKey="value"
+										nameKey="status"
+										startAngle={180}
+										endAngle={0}
+										cy="80%"
+										innerRadius={78}
+										outerRadius={118}
+										cornerRadius={5}
+										className="stroke-card stroke-2"
+									>
+										<Label
+											content={({ viewBox }) => {
+												if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+													return (
+														<text
 															x={viewBox.cx}
-															y={(viewBox.cy || 0) + 4}
-															className="fill-primary text-2xl font-bold"
+															y={viewBox.cy}
+															textAnchor="middle"
+															stroke="none"
 														>
-															{totalComponents}
-														</tspan>
-														<tspan
-															x={viewBox.cx}
-															y={(viewBox.cy || 0) + 24}
-															className="fill-primary"
-														>
-															Total item
-														</tspan>
-													</text>
-												);
-											}
-											return null;
-										}}
-									/>
-								</Pie>
-							</PieChart>
-						</ChartContainer>
-						<div className="mt-3 flex flex-wrap gap-2">
-							{trackingStatuses.map((status) => (
-								<div
-									key={status}
-									className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-md px-3 py-2"
-									style={{
-										backgroundColor: `color-mix(in srgb, ${STATUS_COLOR_CONFIG[status].color} 12%, transparent)`,
-									}}
-								>
-									<div className="flex items-center gap-2">
-										<span
-											className="size-3 shrink-0 rounded-full"
-											style={{
-												backgroundColor:
-													status === "UNSCANNED"
-														? STATUS_COLOR_CONFIG.UNSCANNED.progressColor
-														: STATUS_COLOR_CONFIG[status].color,
+															<tspan
+																x={viewBox.cx}
+																y={(viewBox.cy || 0) + 4}
+																className="fill-primary text-2xl font-bold"
+															>
+																{totalComponents}
+															</tspan>
+															<tspan
+																x={viewBox.cx}
+																y={(viewBox.cy || 0) + 24}
+																className="fill-primary"
+															>
+																Total item
+															</tspan>
+														</text>
+													);
+												}
+												return null;
 											}}
 										/>
-										<strong className="text-base leading-none">
-											{statusTotals.get(status) ?? 0}
-										</strong>
+									</Pie>
+								</PieChart>
+							</ChartContainer>
+							<div className="mt-3 flex flex-wrap gap-2">
+								{trackingStatuses.map((status) => (
+									<div
+										key={status}
+										className="min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-md px-3 py-2"
+										style={{
+											backgroundColor: `color-mix(in srgb, ${STATUS_COLOR_CONFIG[status].color} 12%, transparent)`,
+										}}
+									>
+										<div className="flex items-center gap-2">
+											<span
+												className="size-3 shrink-0 rounded-full"
+												style={{
+													backgroundColor:
+														status === "UNSCANNED"
+															? STATUS_COLOR_CONFIG.UNSCANNED.progressColor
+															: STATUS_COLOR_CONFIG[status].color,
+												}}
+											/>
+											<strong className="text-base leading-none">
+												{statusTotals.get(status) ?? 0}
+											</strong>
+										</div>
+										<p className="mt-1 truncate text-[10px] text-muted-foreground">
+											{statusLabel(status)}
+										</p>
 									</div>
-									<p className="mt-1 truncate text-[10px] text-muted-foreground">
-										{statusLabel(status)}
-									</p>
+								))}
+							</div>
+						</div>
+					<section className="order-3 mt-3 rounded-xl border border-border/30 bg-card p-4 shadow-xs lg:mt-0">
+						<h2 className="flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
+							<Users aria-hidden="true" className="size-4" /> Kontribusi member
+						</h2>
+						<div className="mt-3 space-y-2 text-sm">
+							{memberContribution.map((member) => (
+								<div key={member.userId} className="flex justify-between gap-3">
+									<span className="capitalize">{member.name}</span>
+									<span className="font-bold">{member.scans} scan</span>
 								</div>
 							))}
+							{!memberContribution.length && (
+								<p className="text-muted-foreground">Belum ada scan tercatat.</p>
+							)}
 						</div>
+					</section>
+	
+					<section className="order-4 mt-3 overflow-hidden rounded-xl border border-border/30 bg-card shadow-xs lg:mt-0">
+						<div className="flex items-center gap-2 px-4 py-3">
+							<ScanLine aria-hidden="true" className="size-4" />
+							<h2 className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
+								5 log terbaru
+							</h2>
+						</div>
+						<ul className="divide-y border-t">
+							{recentHistory.map((log, index) => (
+								<li
+									key={`${log.componentTaskId}-${log.scannedAt}-${index}`}
+									className="px-4 py-3 text-sm"
+								>
+									<p className="font-semibold">{log.taskName}</p>
+									<p className="mt-1 text-xs text-muted-foreground capitalize">
+										{statusLabel(log.status)} ·{" "}
+										{memberNames[log.userId] ?? log.userId} ·{" "}
+										{formatDate(log.scannedAt, true)}
+									</p>
+								</li>
+							))}
+							{!recentHistory.length && (
+								<li className="px-4 py-3 text-sm text-muted-foreground">
+									Belum ada scan tercatat.
+								</li>
+							)}
+						</ul>
+					</section>
 					</div>
-					<section className="mt-6" aria-label="Kelompok item">
+					<section className="order-2 mt-6 min-w-0 lg:mt-0" aria-label="Kelompok item">
 						<div className="mb-3 flex items-center justify-between gap-3">
 							<h2 className="text-[11px] font-medium tracking-[0.2em] text-muted-foreground uppercase">
 								Kelompok Item
@@ -801,51 +848,6 @@ export const ProjectDetailPage = ({
 					</div>
 				</section>
 
-				<section className="rounded-xl border border-border/30 bg-card p-4 shadow-xs">
-					<h2 className="flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
-						<Users aria-hidden="true" className="size-4" /> Kontribusi member
-					</h2>
-					<div className="mt-3 space-y-2 text-sm">
-						{memberContribution.map((member) => (
-							<div key={member.userId} className="flex justify-between gap-3">
-								<span className="capitalize">{member.name}</span>
-								<span className="font-bold">{member.scans} scan</span>
-							</div>
-						))}
-						{!memberContribution.length && (
-							<p className="text-muted-foreground">Belum ada scan tercatat.</p>
-						)}
-					</div>
-				</section>
-
-				<section className="overflow-hidden rounded-xl border border-border/30 bg-card shadow-xs">
-					<div className="flex items-center gap-2 px-4 py-3">
-						<ScanLine aria-hidden="true" className="size-4" />
-						<h2 className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
-							5 log terbaru
-						</h2>
-					</div>
-					<ul className="divide-y border-t">
-						{recentHistory.map((log, index) => (
-							<li
-								key={`${log.componentTaskId}-${log.scannedAt}-${index}`}
-								className="px-4 py-3 text-sm"
-							>
-								<p className="font-semibold">{log.taskName}</p>
-								<p className="mt-1 text-xs text-muted-foreground capitalize">
-									{statusLabel(log.status)} ·{" "}
-									{memberNames[log.userId] ?? log.userId} ·{" "}
-									{formatDate(log.scannedAt, true)}
-								</p>
-							</li>
-						))}
-						{!recentHistory.length && (
-							<li className="px-4 py-3 text-sm text-muted-foreground">
-								Belum ada scan tercatat.
-							</li>
-						)}
-					</ul>
-				</section>
 			</div>
 			<Dialog
 				open={completeOpen}

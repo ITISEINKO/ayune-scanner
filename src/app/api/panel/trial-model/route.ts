@@ -1,6 +1,5 @@
-import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
-import { listTrialModels, readTrialModel } from "@/lib/trialPublicModels";
+import { listTrialModels, readTrialModel, roomGeometry } from "@/lib/trialPublicModels";
 
 export const runtime = "nodejs";
 
@@ -20,12 +19,12 @@ export async function GET(request: Request) {
 	}
 	const snapshot = await cached.snapshot;
 	if (!snapshot) return new Response(null, { status: 404 });
-	const etag = `"${createHash("sha256").update(JSON.stringify([id, revision, room, texture])).digest("hex")}"`;
+	const etag = `"${createHash("sha256").update(JSON.stringify([id, revision, room, texture, 2])).digest("hex")}"`;
 	const headers = { "Cache-Control": "private, no-cache", ETag: etag, "X-Content-Type-Options": "nosniff" };
 	if (room) {
 		const item = snapshot.rooms.find((entry) => entry.id === room);
 		if (item && request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
-		return item ? new Response(gunzipSync(Buffer.from(item.data, "base64"), { maxOutputLength: 64 * 1024 * 1024 }).toString("utf8"), { headers: { ...headers, "Content-Type": "application/json" } }) : new Response(null, { status: 404 });
+		return item ? Response.json(roomGeometry(item), { headers }) : new Response(null, { status: 404 });
 	}
 	const item = snapshot.textures.find((entry) => entry.id === texture);
 	if (item && request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });

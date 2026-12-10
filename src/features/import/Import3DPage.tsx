@@ -352,10 +352,11 @@ export function Import3DPage({
 		model.name.toLowerCase().includes(search.trim().toLowerCase()),
 	);
 	return (
-		<main className="mx-auto min-h-dvh max-w-lg bg-background pb-28">
+		<main className={`mx-auto min-h-dvh max-w-lg bg-background pb-28 ${workspace === "Admin" ? "lg:max-w-6xl" : ""}`}>
 			<PageHeader
 				eyebrow={workspace}
 				title="Model LBY 3D Ver2"
+				backHref={workspace === "Admin" ? "/admin/settings" : undefined}
 				action={
 					<DropdownMenu>
 						<DropdownMenuTrigger
@@ -376,7 +377,8 @@ export function Import3DPage({
 					Kelola model aktif untuk pencarian lokasi panel.
 				</p>
 			</PageHeader>
-			<div className="space-y-6 px-4 pt-5">
+			<div className={`space-y-6 px-4 pt-5 ${workspace === "Admin" ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0" : ""}`}>
+				<div className={`space-y-6 ${workspace === "Admin" ? "xl:sticky xl:top-[calc(8rem+env(safe-area-inset-top,0px))] xl:max-h-[calc(100dvh-9rem-env(safe-area-inset-top,0px))] xl:overflow-y-auto" : ""}`}>
 				{importStage ? (
 					<section
 						aria-label="Progres import"
@@ -485,7 +487,9 @@ export function Import3DPage({
 						</AlertDescription>
 					</Alert>
 				)}
-				<section className="space-y-3" aria-busy={loading}>
+				</div>
+				<section className="min-w-0 space-y-3" aria-busy={loading}>
+					<div className={`space-y-3 ${workspace === "Admin" ? "xl:sticky xl:top-[calc(8rem+env(safe-area-inset-top,0px))] xl:z-10 xl:bg-background xl:py-3" : ""}`}>
 					<div className="flex items-center justify-between">
 						<h2 className="font-bold">Model tersimpan</h2>
 						<span className="text-xs text-muted-foreground">
@@ -505,6 +509,7 @@ export function Import3DPage({
 							onChange={(event) => setSearch(event.target.value)}
 							className="h-11 rounded-xl pl-9"
 						/>
+					</div>
 					</div>
 					{loading ? (
 						<p role="status" className="text-sm text-muted-foreground">
@@ -852,14 +857,16 @@ export function Import3DPage({
 			</Dialog>
 			{preview && (
 				<section
-					className="fixed inset-x-0 top-0 bottom-(--bottom-navigation-height) z-40 bg-background"
+					className="fixed inset-0 z-40 bg-background"
 					aria-label="Preview versi model"
 				>
+					<div className="absolute inset-x-0 top-0 bottom-(--bottom-navigation-height)">
 					<PanelViewerDetailPage
 						id={preview.model.id}
 						rooms={preview.rooms}
 						trialRevision={preview.revision}
 						selectionEnabled
+						canvasBehindNavigation
 						onReady={setReady}
 						footer={
 							preview.revision !== preview.model.activeRevision && (
@@ -893,6 +900,7 @@ export function Import3DPage({
 					<div className="absolute inset-x-3 top-3 z-10 flex items-start gap-2">
 						<Button
 							variant="outline"
+							className="bg-card text-card-foreground dark:bg-card"
 							disabled={busy}
 							onClick={() => setPreview(null)}
 						>
@@ -904,6 +912,7 @@ export function Import3DPage({
 						>
 							{preview.model.name}
 						</span>
+					</div>
 					</div>
 				</section>
 			)}

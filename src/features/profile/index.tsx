@@ -27,19 +27,21 @@ export function ProfileLayout({
 	roleLabel,
 	children,
 	initialProfile,
+	adminWorkspace = false,
 }: {
 	role: PpicRole;
 	roleLabel?: string;
 	children?: ReactNode;
 	initialProfile: Awaited<ReturnType<typeof getProfile>>;
+	adminWorkspace?: boolean;
 }) {
 	const { data: profile, isPending, isError, refetch } = useProfile(initialProfile);
 	const allowedStatuses = profile?.allowedStatuses ?? [];
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-[480px] bg-background pb-28">
+		<main className={`mx-auto min-h-dvh max-w-[480px] bg-background pb-28 ${adminWorkspace ? "lg:max-w-6xl" : ""}`}>
 			<PageHeader eyebrow="Akun" title="Profil" />
-			<div className="mx-4 mt-5 flex items-center gap-3">
+			<div className={`mx-4 mt-5 flex items-center gap-3 ${adminWorkspace ? "lg:mx-auto lg:max-w-2xl lg:px-4" : ""}`}>
 				<div className="grid size-14 shrink-0 place-items-center rounded-[18px] bg-muted text-lg font-bold">
 					{profile?.displayName
 						?.trim()
@@ -70,7 +72,7 @@ export function ProfileLayout({
 			{!hasPpicAdminAccess(role) && children}
 
 			<section
-				className="mx-4 mt-6 space-y-3"
+				className={`mx-4 mt-6 space-y-3 ${adminWorkspace ? "lg:mx-auto lg:max-w-2xl lg:px-4" : ""}`}
 				aria-label="Account details"
 				aria-busy={isPending}
 			>

@@ -9,7 +9,7 @@ const ts = require("typescript");
 	let reads = 0, activeRevision = revision, fail = false;
 	const snapshot = { rooms: [{ id: "room", data: gzipSync('[{"id":"panel"}]').toString("base64") }], textures: [{ id: "texture", mime: "image/png", image: Buffer.from("image").toString("base64") }] };
 	const modules = {
-		"@/lib/trialPublicModels": { listTrialModels: async () => [{ id: "123", activeRevision }], readTrialModel: async () => { reads++; if (fail) throw new Error("read failed"); return snapshot; } },
+		"@/lib/trialPublicModels": { listTrialModels: async () => [{ id: "123", activeRevision }], readTrialModel: async () => { reads++; if (fail) throw new Error("read failed"); return snapshot; }, roomGeometry: (room) => JSON.parse(require('node:zlib').gunzipSync(Buffer.from(room.data, 'base64'))) },
 	};
 	const module = { exports: {} };
 	runInNewContext(ts.transpileModule(readFileSync("src/app/api/panel/trial-model/route.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { module, exports: module.exports, Buffer, Uint8Array, Response, URL, require: (id) => modules[id] || require(id) });

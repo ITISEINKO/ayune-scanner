@@ -59,6 +59,12 @@ export type MemberScanSummary = {
 	lifetimeStatuses: { status: PpicStatus | "OTHER"; count: number }[];
 };
 
+export type MemberTodayScan = {
+	total: number;
+	statuses: MemberScanSummary["statuses"];
+	latest: { scannedAt: string; projectName: string | null } | null;
+};
+
 export const isPpicStatus = (value: unknown): value is PpicStatus =>
 	typeof value === "string" && PPIC_STATUSES.includes(value as PpicStatus);
 

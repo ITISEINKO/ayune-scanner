@@ -61,7 +61,7 @@ export const CompletedProjectDetailPage = ({
 	}, []);
 
 	return (
-		<main className="completed-project-review mx-auto min-h-dvh max-w-lg bg-background pb-28 text-foreground">
+		<main className="completed-project-review mx-auto min-h-dvh max-w-lg bg-background pb-28 text-foreground lg:max-w-6xl">
 			<ThemeColor color="color-mix(in srgb, var(--accent) 25%, var(--background))" />
 			<div
 				className="review-actions sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5"
@@ -100,8 +100,8 @@ export const CompletedProjectDetailPage = ({
 						: "Selesai · tanggal tidak tercatat"}
 				</p>
 			</header>
-			<div className="review-content relative -mt-8 space-y-6 rounded-t-4xl bg-background px-5 pt-6">
-				<details className="review-reading rounded-3xl bg-muted/70">
+			<div className="review-content relative -mt-8 space-y-6 rounded-t-4xl bg-background px-5 pt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+				<details className="review-reading rounded-3xl bg-muted/70 lg:col-span-2">
 					<summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">
 						<Info aria-hidden="true" className="size-5 shrink-0" />
 						<span className="flex-1">Cara membaca laporan ini</span>
@@ -135,7 +135,7 @@ export const CompletedProjectDetailPage = ({
 						</p>
 					</div>
 				</details>
-				<p className="flex gap-3 px-1 text-xs leading-relaxed text-muted-foreground">
+				<p className="flex gap-3 px-1 text-xs leading-relaxed text-muted-foreground lg:col-span-2">
 					<ScanLine aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
 					<span>
 						{completion?.source === "first-view"
@@ -144,11 +144,11 @@ export const CompletedProjectDetailPage = ({
 						{` Disimpan ${formatDate(completion?.capturedAt, true)}.`}
 					</span>
 				</p>
-				<section aria-labelledby="review-time">
+				<section aria-labelledby="review-time" className="lg:col-span-2">
 					<h2 id="review-time" className="review-heading">
 						Ringkasan waktu
 					</h2>
-					<dl className="review-summary mt-3 grid grid-cols-2 gap-3">
+					<dl className="review-summary mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
 						<div className="review-stat">
 							<dt>Mulai</dt>
 							<dd>
@@ -434,7 +434,7 @@ export const CompletedProjectDetailPage = ({
 						</p>
 					)}
 				</section>
-				<footer className="space-y-3 border-t border-border pt-4">
+				<footer className="space-y-3 border-t border-border pt-4 lg:col-span-2">
 					<div className="review-actions space-y-2">
 						<Button
 							className="min-h-12 w-full rounded-2xl"

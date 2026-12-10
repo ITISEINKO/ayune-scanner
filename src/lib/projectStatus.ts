@@ -57,3 +57,8 @@ export const countsFor = (
 	}
 	return counts;
 };
+
+export const scannableProjectComponents = (dashboard: ProjectDashboard) =>
+	dashboard.items.flatMap((group) =>
+		isSupportingGroup(group.name) ? [] : group.components.filter((item) => item.serialNumber?.trim()),
+	);

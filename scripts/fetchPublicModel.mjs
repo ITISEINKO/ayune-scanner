@@ -153,7 +153,8 @@ function prepare(model, orderId, panels = []) {
 			const color = Number.isInteger(model?.color) && model.color >= 0 && model.color <= 0xffffff ? model.color : null;
 			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
 		});
-		return { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches };
+		const hardware = (doc.models || []).filter((item) => item.className === 'BasePlankHardwareModel' || item.className === 'BasePlankHardwareHoleModel');
+		return { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches, hardware };
 	});
 	assert(matched.size === serials.size, `MISSING_RENDER_MAPPING:${serials.size - matched.size}`);
 	return rooms;

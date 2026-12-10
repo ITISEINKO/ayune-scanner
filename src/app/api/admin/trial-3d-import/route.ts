@@ -4,7 +4,7 @@ import { canImportLby } from "@/lib/db";
 import { clickUpToken, getAppSession } from "@/lib/session";
 import { parseShareLink } from "../../../../../scripts/import-lby-project.cjs";
 import { fetchPublicModel } from "../../../../../scripts/fetchPublicModel.mjs";
-import { activateTrialModel, listTrialModels, readTrialModel, saveTrialModel, searchTrialPanels } from "@/lib/trialPublicModels";
+import { activateTrialModel, listTrialModels, readTrialModel, roomGeometry, saveTrialModel, searchTrialPanels } from "@/lib/trialPublicModels";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 		}
 		if (room) {
 			const item = snapshot.rooms.find((item) => item.id === room);
-			return item ? new Response(gunzipSync(Buffer.from(item.data, "base64"), { maxOutputLength: 64 * 1024 * 1024 }).toString("utf8"), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }) : new Response(null, { status: 404 });
+			return item ? NextResponse.json(roomGeometry(item), { headers: { "Cache-Control": "no-store" } }) : new Response(null, { status: 404 });
 		}
 		return NextResponse.json({ name: snapshot.name, rooms: snapshot.rooms.map(({ id, name }) => ({ id, name })) });
 	}

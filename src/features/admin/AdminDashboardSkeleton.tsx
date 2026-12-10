@@ -8,7 +8,7 @@ export function AdminDashboardSkeleton() {
 		<main
 			aria-busy="true"
 			aria-label="Memuat dashboard admin"
-			className="mx-auto min-h-dvh max-w-lg bg-background pb-28"
+			className="mx-auto min-h-dvh max-w-lg bg-background pb-28 lg:max-w-6xl"
 		>
 			<PageHeader
 				eyebrow="Dashboard"
@@ -19,14 +19,14 @@ export function AdminDashboardSkeleton() {
 				<Skeleton className="mt-3 h-4 w-52 max-w-full" />
 			</div>
 
-			<div aria-hidden="true" className="space-y-4 px-4 pt-4">
-				<div className="rounded-3xl bg-primary p-5">
+			<div aria-hidden="true" className="space-y-4 px-4 pt-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-4 lg:space-y-0">
+				<div className="rounded-3xl bg-primary p-5 lg:col-span-4">
 					<Skeleton className="h-5 w-28 bg-primary-foreground/15" />
 					<Skeleton className="mt-1 h-13.75 w-32 bg-primary-foreground/15" />
 					<Skeleton className="mt-1 h-4 w-60 max-w-full bg-primary-foreground/15" />
 					<Skeleton className="mt-4 h-2 w-full rounded-full bg-primary-foreground/15" />
 				</div>
-				<div className="grid grid-cols-3 gap-2.5">
+				<div className="grid grid-cols-3 gap-2.5 lg:col-span-8">
 					{[0, 1, 2].map((key) => (
 						<div key={key} className="min-w-0 rounded-xl bg-card p-3.5">
 							<div className="h-10 space-y-1.5">
@@ -38,7 +38,7 @@ export function AdminDashboardSkeleton() {
 						</div>
 					))}
 				</div>
-				<div>
+				<div className="min-w-0 lg:col-span-8">
 					<div className="mb-2 flex h-8 items-center justify-between px-1">
 						<Skeleton className="h-3 w-24" />
 						<Skeleton className="h-8 w-28 rounded-lg" />
@@ -67,15 +67,17 @@ export function AdminDashboardSkeleton() {
 						<Skeleton className="mt-3 h-4 w-60 max-w-full" />
 					</div>
 				</div>
-				<div>
+				<div className="lg:hidden">
 					<Skeleton className="mx-1 mb-2 h-4 w-32" />
 					<div className="space-y-4 rounded-3xl bg-card p-4">
 						<Skeleton className="h-4 w-4/5" />
 						<Skeleton className="h-4 w-3/5" />
 					</div>
 				</div>
-				<div>
-					<Skeleton className="mx-1 mb-2 h-4 w-28" />
+				<div className="lg:col-span-4">
+					<div className="lg:mb-2 lg:flex lg:h-8 lg:items-center lg:px-1">
+						<Skeleton className="mx-1 mb-2 h-4 w-28 lg:mx-0 lg:mb-0" />
+					</div>
 					<div className="divide-y divide-border/40 overflow-hidden rounded-3xl bg-card">
 						{[0, 1, 2].map((key) => (
 							<div key={key} className="flex items-center gap-3 px-4 py-3">

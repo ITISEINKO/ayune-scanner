@@ -130,7 +130,7 @@ export const AdminProjects = () => {
 	};
 
 	return (
-		<main className="mx-auto min-h-dvh max-w-lg bg-background pb-24">
+		<main className="mx-auto min-h-dvh max-w-lg bg-background pb-24 lg:max-w-6xl">
 			<PageHeader
 				eyebrow="Daftar pekerjaan"
 				title="Pilih project"
@@ -203,13 +203,13 @@ export const AdminProjects = () => {
 							{visibleProjects.length} project
 						</Badge>
 					</div>
-					<div className="space-y-3">
+					<div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 xl:grid-cols-3">
 						{visibleProjects.map((project) => {
 							if (status === "to do")
 								return (
 									<article
 										key={project.id}
-										className="rounded-[1.35rem] border border-border/40 bg-card p-4 text-card-foreground"
+										className="min-w-0 rounded-[1.35rem] border border-border/40 bg-card p-4 text-card-foreground"
 									>
 										<div className="min-w-0">
 											<Badge className="h-auto min-h-6 max-w-full rounded-md bg-primary px-2 py-1 text-[11px] font-bold whitespace-normal text-primary-foreground">
@@ -238,7 +238,7 @@ export const AdminProjects = () => {
 									</article>
 								);
 							const className =
-								"block w-full text-left rounded-[1.35rem] border border-border/40 bg-card text-card-foreground transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
+								"block min-w-0 w-full text-left rounded-[1.35rem] border border-border/40 bg-card text-card-foreground transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
 							const content = (
 								<div className="p-4">
 									<div className="flex items-center justify-between gap-3">
@@ -246,7 +246,7 @@ export const AdminProjects = () => {
 											{project.custom_id ?? project.id}
 										</Badge>
 									</div>
-									<h3 className="mt-3 text-[17px] font-extrabold leading-snug tracking-tight">
+									<h3 className="mt-3 text-[17px] font-extrabold leading-snug tracking-tight wrap-anywhere">
 										{project.name ?? "Tanpa nama"}
 									</h3>
 									<div className="mt-7 flex items-center justify-between">
@@ -288,7 +288,7 @@ export const AdminProjects = () => {
 						{!loading && !error && !visibleProjects.length && (
 							<div
 								role="status"
-								className="rounded-3xl border border-border/60 bg-card/60 px-5 pt-5 pb-7 text-center"
+								className="rounded-3xl border border-border/60 bg-card/60 px-5 pt-5 pb-7 text-center lg:col-span-full"
 							>
 								<div
 									aria-hidden="true"
@@ -339,7 +339,7 @@ export const AdminProjects = () => {
 							</div>
 						)}
 						{error && (
-							<p className="text-sm text-destructive">
+							<p className="text-sm text-destructive lg:col-span-full">
 								Project tidak dapat dimuat. Coba lagi.
 							</p>
 						)}

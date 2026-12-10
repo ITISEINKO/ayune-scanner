@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { CSSProperties, ReactNode } from "react";
 import { toast } from "sonner";
 import { ProjectScope } from "@/components/projectScope";
 import { Scanner } from "@/components/scanner";
@@ -16,6 +18,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { statusBarangScanOptions } from "@/lib/produksiPanel";
+import { STATUS_BADGE_CLASS_NAME, STATUS_COLOR_CONFIG } from "@/lib/colorStatusConfig";
 import type { PpicStatus, PpicStatuses } from "@/types/ppic";
 import type { SelectedProject } from "@/types/project";
 
@@ -43,10 +46,15 @@ const labelFor = (status: PpicStatus) =>
 export const MemberScannerPage = ({
 	project,
 	allowedStatuses,
+	children,
+	progress,
 }: {
 	project: SelectedProject;
 	allowedStatuses: PpicStatuses;
+	children?: ReactNode;
+	progress?: ReactNode;
 }) => {
+	const router = useRouter();
 	const busy = useRef(false);
 	const [scanning, setScanning] = useState(false);
 	const [selectedStatus, setSelectedStatus] = useState<PpicStatus>();
@@ -68,6 +76,7 @@ export const MemberScannerPage = ({
 			if (!response.ok) throw new Error(messageFor(data.error));
 			setScannedItem(data.nama ?? code);
 			setScannedStatus(selectedStatus);
+			router.refresh();
 		} catch (error) {
 			toast.error("Status tidak berubah", {
 				description:
@@ -83,7 +92,7 @@ export const MemberScannerPage = ({
 
 	return (
 		<main className="mx-auto min-h-dvh max-w-lg  pb-28">
-			<ProjectScope project={project} />
+			<ProjectScope project={project}>{progress}</ProjectScope>
 			<div className="p-4">
 				<Scanner
 					onDetected={scan}
@@ -93,6 +102,7 @@ export const MemberScannerPage = ({
 					selectedStatus={selectedStatus}
 					onStatusChange={setSelectedStatus}
 				/>
+				{children}
 				<Dialog
 					open={Boolean(scannedItem)}
 					onOpenChange={(open) => !open && setScannedItem(null)}
@@ -103,9 +113,18 @@ export const MemberScannerPage = ({
 							<DialogDescription>{scannedItem}</DialogDescription>
 						</DialogHeader>
 						<div className="flex justify-center">
-							<Badge className="text-md">
-								{scannedStatus ? labelFor(scannedStatus) : ""}
-							</Badge>
+							{scannedStatus && (
+								<Badge
+									variant="outline"
+									className={`${STATUS_BADGE_CLASS_NAME} h-auto rounded-full px-3 py-1`}
+									style={{
+										"--status-color": STATUS_COLOR_CONFIG[scannedStatus].color,
+										"--status-text-color": STATUS_COLOR_CONFIG[scannedStatus].textColor,
+									} as CSSProperties}
+								>
+									{labelFor(scannedStatus)}
+								</Badge>
+							)}
 						</div>
 						<DialogFooter>
 							<DialogClose render={<Button />}>OK</DialogClose>
