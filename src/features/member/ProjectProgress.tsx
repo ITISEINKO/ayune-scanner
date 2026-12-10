@@ -21,7 +21,7 @@ export async function ProjectProgress({
 			<div className="mt-4">
 				<div className="flex flex-wrap items-baseline gap-x-2 text-xs">
 					<strong className="text-2xl leading-none text-primary">
-						{total ? Math.round((scanned / total) * 100) : 0}%
+						{total ? Math.floor((scanned / total) * 100) : 0}%
 					</strong>
 					<span>
 						{scanned} sudah · {unscanned} belum

@@ -12,10 +12,10 @@ import {
 } from "lucide-react";
 
 const Toaster = ({ ...props }: ToasterProps) => {
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme, forcedTheme } = useTheme();
 	return (
 		<Sonner
-			theme={resolvedTheme === "light" ? "light" : "dark"}
+			theme={(forcedTheme ?? resolvedTheme) === "dark" ? "dark" : "light"}
 			className="toaster group"
 			icons={{
 				success: <CircleCheckIcon className="size-4" />,

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
 	width: "device-width",
 	initialScale: 1,
-	themeColor: "#161510",
+	themeColor: "#f7f6f2",
 };
 
 export default async function RootLayout({
@@ -37,7 +37,7 @@ export default async function RootLayout({
 	return (
 		<html lang="en" suppressHydrationWarning className={cn("font-sans", jakartaSans.variable)}>
 			<body>
-				<ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+				<ThemeProvider attribute="class" defaultTheme="light" forcedTheme="light" enableSystem={false}>
 					<ReactQueryProvider>{children}</ReactQueryProvider>
 					<Toaster position="top-center" />
 				</ThemeProvider>
