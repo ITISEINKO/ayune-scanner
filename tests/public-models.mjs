@@ -12,6 +12,18 @@ assert.throws(() => prepare(model, '123', [{ orderId: '123', splitId: 'door', la
 const duplicateRender = structuredClone(model);
 duplicateRender.value.docs[0].renderModels.push(duplicateRender.value.docs[0].renderModels[0]);
 assert.throws(() => prepare(duplicateRender, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123' }]), /DUPLICATE_RENDER_MAPPING/);
+const repeated = structuredClone(model);
+repeated.value.docs[0].houseNumber = 3;
+const repeatedPanels = [
+	{ orderId: '123', splitId: 'door', laberNumber: '001', roomName: 'Room', roomPlankIdx: '4' },
+	{ orderId: '123', splitId: 'd#1oor', laberNumber: '002', roomName: 'Room#1', roomPlankIdx: '4' },
+	{ orderId: '123', splitId: 'd#2oor', laberNumber: '003', roomName: 'Room#2', roomPlankIdx: '4' },
+];
+const copies = prepare(repeated, '123', repeatedPanels);
+assert.deepEqual(copies.map(r => [r.id, r.name, r.matches[0].serial]), [['room', 'Room', '001'], ['room#1', 'Room#1', '002'], ['room#2', 'Room#2', '003']]);
+assert.deepEqual(copies.map(r => JSON.parse(gunzipSync(r.data))[0].id), ['door', 'door', 'door']);
+assert.throws(() => prepare(repeated, '123', [repeatedPanels[0], { ...repeatedPanels[1], roomName: 'Wrong#1' }]), /MISSING_RENDER_MAPPING:1/);
+assert.throws(() => prepare(repeated, '123', repeatedPanels.slice(1)), /MISSING_RENDER_MAPPING:2/);
 const parent = { id: 'parent', position: [10,20,30], quaternion: [0,0,Math.SQRT1_2,Math.SQRT1_2], scale: [1,1,1] };
 const door = { id: 'd', parentId: 'parent', position: [2,0,0], quaternion: [0,0,0,1], scale: [1,1,1], sizeX: 100, sizeZ: 200 };
 const byId = new Map([[parent.id,parent],[door.id,door]]);

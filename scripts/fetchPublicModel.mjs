@@ -63,6 +63,7 @@ async function read(url, signal) {
 function prepare(model, orderId, panels = []) {
 	assert(String(model.value?.orderId) === orderId && !model.value._V_ && Array.isArray(model.value.docs), 'Unsupported or mismatched model');
 	const serials = new Map();
+	const panelRecords = new Map();
 	const seenSerials = new Set();
 	for (const panel of panels) {
 		assert(String(panel.orderId) === orderId && typeof panel.laberNumber === 'string' && panel.laberNumber.trim() && typeof panel.splitId === 'string' && panel.splitId && !serials.has(panel.splitId), 'Invalid panel mapping');
@@ -70,9 +71,10 @@ function prepare(model, orderId, panels = []) {
 		assert(!seenSerials.has(serial), 'DUPLICATE_SERIAL_MAPPING');
 		seenSerials.add(serial);
 		serials.set(panel.splitId, serial);
+		panelRecords.set(panel.splitId, panel);
 	}
 	const matched = new Set();
-	const rooms = model.value.docs.map((doc) => {
+	const rooms = model.value.docs.flatMap((doc) => {
 		assert(typeof doc.houseId === 'string' && doc.houseId && Array.isArray(doc.renderModels), 'Invalid room');
 		const models = new Map((doc.models || []).map((item) => [item.id, item]));
 		const hingeMeshes = new Map((doc.renderHoleModels || []).map((mesh) => [mesh.geometryType, mesh.geometry]));
@@ -154,7 +156,20 @@ function prepare(model, orderId, panels = []) {
 			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
 		});
 		const hardware = (doc.models || []).filter((item) => item.className === 'BasePlankHardwareModel' || item.className === 'BasePlankHardwareHoleModel');
-		return { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches, hardware };
+		const room = { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches, hardware };
+		const copies = [];
+		for (let copy = 1; copy < Math.min(Number(doc.houseNumber) || 1, panels.length + 1); copy++) {
+			const copyMatches = matches.map((part) => {
+				const splitId = `${part.id[0]}#${copy}${part.id.slice(1)}`;
+				const panel = panelRecords.get(splitId);
+				if (!panel || !part.serial || !matched.has(part.id) || panel.roomName !== `${doc.houseName}#${copy}`) return { ...part, serial: '' };
+				assert(!matched.has(splitId), 'DUPLICATE_RENDER_MAPPING');
+				matched.add(splitId);
+				return { ...part, serial: serials.get(splitId), number: String(panel.roomPlankIdx || '') };
+			});
+			if (copyMatches.some((part) => part.serial)) copies.push({ ...room, id: `${doc.houseId}#${copy}`, name: `${room.name}#${copy}`, matches: copyMatches });
+		}
+		return [room, ...copies];
 	});
 	assert(matched.size === serials.size, `MISSING_RENDER_MAPPING:${serials.size - matched.size}`);
 	return rooms;
