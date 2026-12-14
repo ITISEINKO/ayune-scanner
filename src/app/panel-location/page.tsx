@@ -31,7 +31,7 @@ export default async function PanelLocationPage({
 		redirect("/unauthorized");
 	const { project, barcode = "", revision } = await searchParams;
 	if (revision !== undefined && !importer) redirect("/unauthorized");
-	// Only imported projects can be read; query strings never become file paths or vendor requests.
+
 	if (
 		(project !== undefined && typeof project !== "string") ||
 		typeof barcode !== "string" ||
@@ -62,9 +62,7 @@ export default async function PanelLocationPage({
 			location={location}
 			preview={revision !== undefined}
 			modelsHref={
-				hasPpicAdminAccess(access?.role)
-					? "/admin/import-3d"
-					: "/drafter"
+				hasPpicAdminAccess(access?.role) ? "/admin/import-3d" : "/drafter"
 			}
 		/>
 	);

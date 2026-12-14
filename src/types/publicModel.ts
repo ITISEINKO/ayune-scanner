@@ -1,10 +1,13 @@
 export type PublicRoomGeometry = {
 	id?: string;
+	serial?: string;
 	position: number[];
 	index: number[];
 	uv?: number[];
 	texture?: string | null;
 	color?: number | null;
+	doubleFace?: boolean;
+	hplFrontNormal?: number[];
 	number: string;
 	doorOpenType: "left" | "right" | "up" | "bottom" | null;
 	doorMotion?: { pivot: number[]; axis: number[] } | null;

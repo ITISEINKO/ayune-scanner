@@ -163,10 +163,10 @@ export function PanelLocationViewer({
 		() =>
 			!webglFailed ? [] : projected
 				.map((panel) => {
-					// shortcut: translucent panels share one fill path; use a depth buffer for opaque CAD rendering.
+					
 					const facePaths = (indices: number[][], vertices: number[][]) => indices.map((face) => {
 						const points = face.map((corner) => vertices[corner]);
-						// Matching winding keeps the combined path filled where front and back faces overlap.
+					
 						const area = points.reduce(
 							(sum, point, index) =>
 								sum +

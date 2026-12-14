@@ -269,7 +269,7 @@ export const ProjectDetailPage = ({
 		let timer: number | undefined;
 		let stopped = false;
 		let fetching = false;
-		// shortcut: sharing the adaptive status timer can delay snapshot checks by 60s; split timers if exact cadence is needed.
+
 		let lastDashboardCheck = Date.now();
 		const controller = new AbortController();
 		const tick = async () => {
@@ -597,7 +597,7 @@ export const ProjectDetailPage = ({
 									Progres Item
 								</p>
 							</div>
-	
+
 							<ChartContainer
 								config={STATUS_COLOR_CONFIG}
 								className="mx-auto mt-2 aspect-2/1 max-h-45 w-full max-w-90"
@@ -678,53 +678,62 @@ export const ProjectDetailPage = ({
 								))}
 							</div>
 						</div>
-					<section className="order-3 mt-3 rounded-xl border border-border/30 bg-card p-4 shadow-xs lg:mt-0">
-						<h2 className="flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
-							<Users aria-hidden="true" className="size-4" /> Kontribusi member
-						</h2>
-						<div className="mt-3 space-y-2 text-sm">
-							{memberContribution.map((member) => (
-								<div key={member.userId} className="flex justify-between gap-3">
-									<span className="capitalize">{member.name}</span>
-									<span className="font-bold">{member.scans} scan</span>
-								</div>
-							))}
-							{!memberContribution.length && (
-								<p className="text-muted-foreground">Belum ada scan tercatat.</p>
-							)}
-						</div>
-					</section>
-	
-					<section className="order-4 mt-3 overflow-hidden rounded-xl border border-border/30 bg-card shadow-xs lg:mt-0">
-						<div className="flex items-center gap-2 px-4 py-3">
-							<ScanLine aria-hidden="true" className="size-4" />
-							<h2 className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
-								5 log terbaru
+						<section className="order-3 mt-3 rounded-xl border border-border/30 bg-card p-4 shadow-xs lg:mt-0">
+							<h2 className="flex items-center gap-2 text-xs tracking-[0.2em] text-muted-foreground uppercase">
+								<Users aria-hidden="true" className="size-4" /> Kontribusi
+								member
 							</h2>
-						</div>
-						<ul className="divide-y border-t">
-							{recentHistory.map((log, index) => (
-								<li
-									key={`${log.componentTaskId}-${log.scannedAt}-${index}`}
-									className="px-4 py-3 text-sm"
-								>
-									<p className="font-semibold">{log.taskName}</p>
-									<p className="mt-1 text-xs text-muted-foreground capitalize">
-										{statusLabel(log.status)} ·{" "}
-										{memberNames[log.userId] ?? log.userId} ·{" "}
-										{formatDate(log.scannedAt, true)}
+							<div className="mt-3 space-y-2 text-sm">
+								{memberContribution.map((member) => (
+									<div
+										key={member.userId}
+										className="flex justify-between gap-3"
+									>
+										<span className="capitalize">{member.name}</span>
+										<span className="font-bold">{member.scans} scan</span>
+									</div>
+								))}
+								{!memberContribution.length && (
+									<p className="text-muted-foreground">
+										Belum ada scan tercatat.
 									</p>
-								</li>
-							))}
-							{!recentHistory.length && (
-								<li className="px-4 py-3 text-sm text-muted-foreground">
-									Belum ada scan tercatat.
-								</li>
-							)}
-						</ul>
-					</section>
+								)}
+							</div>
+						</section>
+
+						<section className="order-4 mt-3 overflow-hidden rounded-xl border border-border/30 bg-card shadow-xs lg:mt-0">
+							<div className="flex items-center gap-2 px-4 py-3">
+								<ScanLine aria-hidden="true" className="size-4" />
+								<h2 className="text-xs tracking-[0.2em] text-muted-foreground uppercase">
+									5 log terbaru
+								</h2>
+							</div>
+							<ul className="divide-y border-t">
+								{recentHistory.map((log, index) => (
+									<li
+										key={`${log.componentTaskId}-${log.scannedAt}-${index}`}
+										className="px-4 py-3 text-sm"
+									>
+										<p className="font-semibold">{log.taskName}</p>
+										<p className="mt-1 text-xs text-muted-foreground capitalize">
+											{statusLabel(log.status)} ·{" "}
+											{memberNames[log.userId] ?? log.userId} ·{" "}
+											{formatDate(log.scannedAt, true)}
+										</p>
+									</li>
+								))}
+								{!recentHistory.length && (
+									<li className="px-4 py-3 text-sm text-muted-foreground">
+										Belum ada scan tercatat.
+									</li>
+								)}
+							</ul>
+						</section>
 					</div>
-					<section className="order-2 mt-6 min-w-0 lg:mt-0" aria-label="Kelompok item">
+					<section
+						className="order-2 mt-6 min-w-0 lg:mt-0"
+						aria-label="Kelompok item"
+					>
 						<div className="mb-3 flex items-center justify-between gap-3">
 							<h2 className="text-[11px] font-medium tracking-[0.2em] text-muted-foreground uppercase">
 								Kelompok Item
@@ -847,7 +856,6 @@ export const ProjectDetailPage = ({
 						)}
 					</div>
 				</section>
-
 			</div>
 			<Dialog
 				open={completeOpen}

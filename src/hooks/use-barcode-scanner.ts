@@ -38,14 +38,10 @@ export function useBarcodeScanner(
 		if (!instance) return;
 		try {
 			if (instance.isScanning) await instance.stop();
-		} catch {
-			// The stream may already be closed by the device.
-		}
+		} catch {}
 		try {
 			await instance.clear();
-		} catch {
-			// The scanner may already have removed its video element.
-		}
+		} catch {}
 	}, []);
 
 	const start = useCallback(async () => {
@@ -89,17 +85,13 @@ export function useBarcodeScanner(
 						advanced: [{ focusMode: "continuous" }],
 					} as unknown as MediaTrackConstraints);
 				}
-			} catch {
-				// Autofocus is optional and unsupported by some browsers.
-			}
+			} catch {}
 		} catch {
 			scanner.current = null;
 			try {
 				if (instance.isScanning) await instance.stop();
 				await instance.clear();
-			} catch {
-				// The camera may have already been released.
-			}
+			} catch {}
 			setError(
 				"Camera could not be opened. Allow camera access and try again.",
 			);
@@ -121,10 +113,9 @@ export function useBarcodeScanner(
 	const refocus = useCallback(async () => {
 		const instance = scanner.current;
 		if (!instance?.isScanning) return;
-		const focusModes = (instance.getRunningTrackCapabilities() as Record<
-			string,
-			unknown
-		>).focusMode;
+		const focusModes = (
+			instance.getRunningTrackCapabilities() as Record<string, unknown>
+		).focusMode;
 		const mode = Array.isArray(focusModes)
 			? focusModes.includes("single-shot")
 				? "single-shot"
@@ -137,9 +128,7 @@ export function useBarcodeScanner(
 			await instance.applyVideoConstraints({
 				advanced: [{ focusMode: mode }],
 			} as unknown as MediaTrackConstraints);
-		} catch {
-			// The camera can advertise autofocus without allowing control.
-		}
+		} catch {}
 	}, []);
 
 	useEffect(

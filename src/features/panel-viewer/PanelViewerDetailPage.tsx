@@ -12,6 +12,7 @@ import {
 	RotateCcw,
 	Check,
 	TriangleAlert,
+	Layers2,
 	X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useRoomModel } from "./useRoomModel";
 import { createPanelViewer } from "./panelViewer";
+import { roomOptions } from "./roomOptions";
 import type { PanelHpl } from "@/types/publicModel";
 
 export function PanelViewerDetailPage({
@@ -76,13 +78,21 @@ export function PanelViewerDetailPage({
 			? initialRoom!
 			: (rooms[0]?.id ?? ""),
 	);
-	const [pickedPanels, setPickedPanels] = useState<{
-		room: string;
-		id: string;
-		number: string;
-	}[] | null>(null);
-	const [hiddenPanels, setHiddenPanels] = useState<{ room: string; id: string }[]>([]);
-	const [contextMenuPanelId, setContextMenuPanelId] = useState<string | null>(null);
+	const visibleRooms = roomOptions(rooms, room);
+	const [pickedPanels, setPickedPanels] = useState<
+		| {
+				room: string;
+				id: string;
+				number: string;
+		  }[]
+		| null
+	>(null);
+	const [hiddenPanels, setHiddenPanels] = useState<
+		{ room: string; id: string }[]
+	>([]);
+	const [contextMenuPanelId, setContextMenuPanelId] = useState<string | null>(
+		null,
+	);
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const [multiSelectMode, setMultiSelectMode] = useState(false);
 	const [dismissedHingesRoom, setDismissedHingesRoom] = useState<string | null>(
@@ -193,7 +203,6 @@ export function PanelViewerDetailPage({
 		if (!locationViewer || !trialRevision) return;
 		loadHpl();
 		return () => hplRequest.current?.abort();
-		// The lookup belongs to the model revision, not the selected panel.
 	}, [id, trialRevision, locationViewer]);
 	const selectedHpl =
 		hpl?.key === hplKey
@@ -215,6 +224,7 @@ export function PanelViewerDetailPage({
 	const [hideDoors, setHideDoors] = useState(false);
 	const [xray, setXray] = useState(false);
 	const [numbers, setNumbers] = useState(false);
+	const [doubleFace, setDoubleFace] = useState(false);
 	const [explode, setExplode] = useState(0);
 	const container = useRef<HTMLDivElement>(null);
 	const viewer = useRef<Awaited<ReturnType<typeof createPanelViewer>> | null>(
@@ -232,6 +242,7 @@ export function PanelViewerDetailPage({
 		hideDoors,
 		xray,
 		numbers,
+		doubleFace,
 		explode,
 		multiSelectMode,
 	});
@@ -246,6 +257,7 @@ export function PanelViewerDetailPage({
 		hideDoors,
 		xray,
 		numbers,
+		doubleFace,
 		explode,
 		multiSelectMode,
 	};
@@ -253,7 +265,9 @@ export function PanelViewerDetailPage({
 	function hidePanels(ids: string[]) {
 		if (!ids.length) return;
 		setHiddenPanels((current) => [
-			...current.filter((panel) => panel.room !== room || !ids.includes(panel.id)),
+			...current.filter(
+				(panel) => panel.room !== room || !ids.includes(panel.id),
+			),
 			...ids.map((panelId) => ({ room, id: panelId })),
 		]);
 		setPickedPanels((current) =>
@@ -298,18 +312,17 @@ export function PanelViewerDetailPage({
 							const selected = previous.filter(
 								(panel) => panel.room === latest.current.room,
 							);
-							const next = !multi && !latest.current.multiSelectMode
-								? [{ room: latest.current.room, id, number }]
-								: selected.some((panel) => panel.id === id)
-									? selected.filter((panel) => panel.id !== id)
-									: [...selected, { room: latest.current.room, id, number }];
+							const next =
+								!multi && !latest.current.multiSelectMode
+									? [{ room: latest.current.room, id, number }]
+									: selected.some((panel) => panel.id === id)
+										? selected.filter((panel) => panel.id !== id)
+										: [...selected, { room: latest.current.room, id, number }];
 							return [...otherRooms, ...next];
 						});
 					}
 				: undefined,
-			canSelectPanels
-				? (id) => setContextMenuPanelId(id)
-				: undefined,
+			canSelectPanels ? (id) => setContextMenuPanelId(id) : undefined,
 		)
 			.then(async (result) => {
 				if (cancelled) {
@@ -351,21 +364,20 @@ export function PanelViewerDetailPage({
 			current?.dispose();
 			if (viewer.current === current) viewer.current = null;
 		};
-	}, [parts, id, trialRevision, locationViewer, canSelectPanels, keepSelectedPanel]);
+	}, [
+		parts,
+		id,
+		trialRevision,
+		locationViewer,
+		canSelectPanels,
+		keepSelectedPanel,
+	]);
 	useEffect(() => {
 		viewer.current?.setSelected(
 			selectedIds,
-			keepSelectedPanel && room === initialRoom
-				? selectedPanel
-				: undefined,
+			keepSelectedPanel && room === initialRoom ? selectedPanel : undefined,
 		);
-	}, [
-		selectedIds,
-		room,
-		initialRoom,
-		selectedPanel,
-		keepSelectedPanel,
-	]);
+	}, [selectedIds, room, initialRoom, selectedPanel, keepSelectedPanel]);
 	useEffect(() => {
 		viewer.current?.setHidden(hiddenIds);
 	}, [hiddenIds, room]);
@@ -373,8 +385,8 @@ export function PanelViewerDetailPage({
 		viewer.current?.setDoorsOpen(doorsOpen);
 	}, [doorsOpen]);
 	useEffect(() => {
-		viewer.current?.apply({ hideDoors, xray, numbers, explode });
-	}, [hideDoors, xray, numbers, explode]);
+		viewer.current?.apply({ hideDoors, xray, numbers, explode, doubleFace });
+	}, [hideDoors, xray, numbers, explode, doubleFace]);
 
 	return (
 		<section className="absolute inset-0" aria-label="Viewer model 3D">
@@ -407,7 +419,9 @@ export function PanelViewerDetailPage({
 							</ContextMenuLabel>
 							<ContextMenuSeparator />
 							{contextMenuPanelId && (
-								<ContextMenuItem onClick={() => hidePanels([contextMenuPanelId])}>
+								<ContextMenuItem
+									onClick={() => hidePanels([contextMenuPanelId])}
+								>
 									Sembunyikan panel ini
 								</ContextMenuItem>
 							)}
@@ -438,7 +452,7 @@ export function PanelViewerDetailPage({
 			{!hideRoomSelector && (
 				<div className="absolute left-3 top-16 sm:left-5 sm:top-20">
 					<Select
-						value={room}
+						value={visibleRooms.selected?.id ?? room}
 						onValueChange={(value) => {
 							if (value) setRoom(value);
 						}}
@@ -447,16 +461,14 @@ export function PanelViewerDetailPage({
 							aria-label="Ruangan"
 							className="max-w-56 border-border bg-card/95 shadow-sm"
 						>
-							<SelectValue>
-								{rooms.find((item) => item.id === room)?.name}
-							</SelectValue>
+							<SelectValue>{visibleRooms.selected?.name}</SelectValue>
 						</SelectTrigger>
 						<SelectContent
 							align="start"
 							alignItemWithTrigger={false}
 							className="w-max min-w-(--anchor-width) max-w-[calc(100vw-1.5rem)]"
 						>
-							{rooms.map((item) => (
+							{visibleRooms.options.map((item) => (
 								<SelectItem
 									key={item.id}
 									value={item.id}
@@ -499,6 +511,12 @@ export function PanelViewerDetailPage({
 						toggle: setNumbers,
 						label: "Nomor panel",
 						Icon: Hash,
+					},
+					{
+						active: doubleFace,
+						toggle: setDoubleFace,
+						label: "Tandai panel HPL double",
+						Icon: Layers2,
 					},
 				].map(({ active, toggle, label, Icon, disabled }) => (
 					<Button
@@ -570,6 +588,18 @@ export function PanelViewerDetailPage({
 					</>
 				)}
 			</div>
+			{doubleFace && (
+				<p
+					role="status"
+					className="absolute right-16 top-1/2 max-w-48 rounded-lg border bg-card/95 px-3 py-2 text-xs shadow-sm sm:right-20"
+				>
+					HPL Double{" "}
+					{parts?.some((part) => part.doubleFace && !part.hplFrontNormal) ||
+					!parts?.some((part) => part.doubleFace !== undefined)
+						? "Sebagian arah belum tersedia; import ulang atau periksa model sumber."
+						: ""}
+				</p>
+			)}
 			{missingHinges > 0 && dismissedHingesRoom !== room && (
 				<div
 					role="status"
@@ -609,26 +639,35 @@ export function PanelViewerDetailPage({
 								? `Panel ${pickedPanel?.room === room ? pickedPanel.number : initialNumber}`
 								: "Panel dipilih"}
 						</strong>
+						{parts?.find((part) => part.id === selectedId)?.doubleFace ===
+							true && (
+							<span className="shrink-0 rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">
+								HPL double
+							</span>
+						)}
 						<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-							{selectedHpl?.serial ||
+							{parts?.find((part) => part.id === selectedId)?.serial ||
+								selectedHpl?.serial ||
 								(pickedPanel?.room === room && pickedPanel.id !== selectedPanel
 									? ""
 									: initialSerial)}
 						</span>
-						{locationViewer && <Button
-							type="button"
-							variant="outline"
-							size="icon"
-							className="size-10 shrink-0 rounded-xl"
-							aria-label={
-								detailsOpen ? "Tutup detail panel" : "Buka detail panel"
-							}
-							aria-expanded={detailsOpen}
-							aria-controls="panel-viewer-details"
-							onClick={() => setDetailsOpen((open) => !open)}
-						>
-							{detailsOpen ? <ChevronDown /> : <ChevronUp />}
-						</Button>}
+						{locationViewer && (
+							<Button
+								type="button"
+								variant="outline"
+								size="icon"
+								className="size-10 shrink-0 rounded-xl"
+								aria-label={
+									detailsOpen ? "Tutup detail panel" : "Buka detail panel"
+								}
+								aria-expanded={detailsOpen}
+								aria-controls="panel-viewer-details"
+								onClick={() => setDetailsOpen((open) => !open)}
+							>
+								{detailsOpen ? <ChevronDown /> : <ChevronUp />}
+							</Button>
+						)}
 					</div>
 				)}
 				<div className="flex items-center gap-3">

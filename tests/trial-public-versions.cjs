@@ -20,6 +20,7 @@ const ts = require('typescript');
 		assert.deepEqual(JSON.parse(JSON.stringify((await store.readTrialModel('999', stored.revision)).rooms[0].hardware)), [hardware, hole]);
 		const markerRoom = { data: gzipSync('[{"id":"p"},{"id":"other"}]').toString('base64'), hardware: [hardware, hole, { ...hole, instanceMatrix: [1] }, { ...hole, plankId: 'missing' }] };
 		const markers = store.roomGeometry(markerRoom);
+		assert.equal(store.roomGeometry({ data: markerRoom.data, matches: [{ id: 'p', serial: '000123' }] })[0].serial, '000123');
 		assert.deepEqual(JSON.parse(JSON.stringify(markers[0].holeMatrices)), [hole.instanceMatrix]);
 		assert.equal(markers[1].holeMatrices, undefined);
 		assert.equal(store.roomGeometry({ data: markerRoom.data })[0].holeMatrices, undefined);

@@ -16,7 +16,6 @@ const PANEL_NAMES: Record<string, string> = {
 	切角竖板: "Panel tegak bersudut",
 };
 
-// Keep vendor names intact for geometry/door detection; unknown Chinese labels use the panel number.
 export const panelDisplayName = (
 	name: string | undefined,
 	fallback = "Panel",
@@ -40,7 +39,7 @@ export const withPanelLocationDetails = (
 			const panelName =
 				typeof detail?.panelName === "string" ? detail.panelName : undefined;
 			const opening = panel.doorOpenType ?? detail?.doorOpenType;
-			// Older immutable imports retain explicit left/right names but not the opening field.
+
 			const doorOpenType =
 				opening === "left" ||
 				opening === "right" ||
@@ -57,7 +56,6 @@ export const withPanelLocationDetails = (
 	};
 };
 
-// Match explicit panel names, never room names (a room named ENTRANCE DOOR also contains structural panels).
 export const isDoorPanel = (panel: PanelLocation) =>
 	Boolean(panel.doorOpenType) ||
 	(typeof panel.panelName === "string" &&
@@ -173,9 +171,13 @@ export const projectPanelLocations = (
 	};
 	return panels.map((panel) => {
 		const vertices = panel.geometry?.vertices ?? panel.corners;
-		// shortcut: the shortest box edge approximates the panel normal; use assembly axes for joinery-accurate extraction.
+
 		const normal = [1, 3, 4]
-			.map((corner) => panel.corners[corner].map((value, axis) => value - panel.corners[0][axis]))
+			.map((corner) =>
+				panel.corners[corner].map(
+					(value, axis) => value - panel.corners[0][axis],
+				),
+			)
 			.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
 		const offset = [0, 0, 0];
 		if ((explodeAll || panel.barcode === barcode) && panels.length > 1) {
@@ -196,10 +198,15 @@ export const projectPanelLocations = (
 				normal.forEach((value, axis) => {
 					offset[axis] = (value / length) * spread * outward;
 				});
-			// Spread panel centres too so parallel shelves do not move as one stack.
-			if (explodeAll) center.forEach((value, axis) => {
-				offset[axis] += (panel.corners.reduce((sum, point) => sum + point[axis], 0) / panel.corners.length - value) * 0.8;
-			});
+
+			if (explodeAll)
+				center.forEach((value, axis) => {
+					offset[axis] +=
+						(panel.corners.reduce((sum, point) => sum + point[axis], 0) /
+							panel.corners.length -
+							value) *
+						0.8;
+				});
 		}
 		const project = (point: number[]) =>
 			rotate(point.map((value, axis) => value - center[axis]));
@@ -207,22 +214,39 @@ export const projectPanelLocations = (
 			const source = hinge.geometry.vertices;
 			const rotated = panelDoorCorners(panel, doorProgress, source);
 			if (rotated === source) return { ...hinge, points: source.map(project) };
-			// shortcut: blend by depth from the door to keep both mounts connected; exact motion needs part/joint data.
-			const depths = source.map((point) => Math.abs(point.reduce(
-				(sum, value, axis) => sum + (value - hinge.position[axis]) * normal[axis], 0,
-			)));
-			const near = Math.min(...depths), far = Math.max(...depths);
+
+			const depths = source.map((point) =>
+				Math.abs(
+					point.reduce(
+						(sum, value, axis) =>
+							sum + (value - hinge.position[axis]) * normal[axis],
+						0,
+					),
+				),
+			);
+			const near = Math.min(...depths),
+				far = Math.max(...depths);
 			return {
 				...hinge,
-				points: source.map((point, index) => project(point.map((value, axis) =>
-					value + (rotated[index][axis] - value) * (far > near ? (far - depths[index]) / (far - near) : 0),
-				))),
+				points: source.map((point, index) =>
+					project(
+						point.map(
+							(value, axis) =>
+								value +
+								(rotated[index][axis] - value) *
+									(far > near ? (far - depths[index]) / (far - near) : 0),
+						),
+					),
+				),
 			};
 		});
 		const motion = panelDoorMotion(panel);
-		// Fit the full hinge circle so opening a door never reframes or clips its swing.
+
 		const fitPoints = motion
-			? [...vertices, ...(panel.hinges ?? []).flatMap((hinge) => hinge.geometry.vertices)].flatMap((point) => {
+			? [
+					...vertices,
+					...(panel.hinges ?? []).flatMap((hinge) => hinge.geometry.vertices),
+				].flatMap((point) => {
 					const relative = point.map(
 						(value, axis) => value - motion.pivot[axis],
 					);
@@ -245,7 +269,11 @@ export const projectPanelLocations = (
 					);
 				})
 			: vertices.map(project);
-		fitPoints.push(...(panel.hinges ?? []).flatMap((hinge) => hinge.geometry.vertices.map(project)));
+		fitPoints.push(
+			...(panel.hinges ?? []).flatMap((hinge) =>
+				hinge.geometry.vertices.map(project),
+			),
+		);
 		return {
 			...panel,
 			explodeOffset: rotate(offset),

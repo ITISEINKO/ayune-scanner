@@ -15,7 +15,7 @@ export async function createPanelViewer(
 	let disposed = false,
 		doorProgress = 0,
 		frame = 0;
-	let settings = { hideDoors: false, xray: false, numbers: false, explode: 0 };
+	let settings = { hideDoors: false, xray: false, numbers: false, explode: 0, doubleFace: false };
 	const box = new THREE.Box3();
 	for (const part of parts)
 		for (let i = 0; i < part.position.length; i += 3)
@@ -49,6 +49,8 @@ export async function createPanelViewer(
 		color: 0xb6ff00,
 		depthTest: false,
 	});
+	const doubleFaceMaterial = new THREE.MeshLambertMaterial({ color: 0x0755cf, side: THREE.DoubleSide });
+	const secondFaceMaterial = new THREE.MeshLambertMaterial({ color: 0xe3d900, side: THREE.DoubleSide });
 	scene.add(new THREE.AmbientLight(0xffffff, 1.7));
 	const geometries: InstanceType<typeof THREE.BufferGeometry>[] = [];
 	const sprites: InstanceType<typeof THREE.Sprite>[] = [];
@@ -59,6 +61,17 @@ export async function createPanelViewer(
 			new THREE.Float32BufferAttribute(part.position, 3),
 		);
 		geometry.setIndex(part.index);
+		if (part.doubleFace && part.hplFrontNormal?.length === 3 && part.hplFrontNormal.every(Number.isFinite)) {
+			const front = new THREE.Vector3().fromArray(part.hplFrontNormal).normalize();
+			const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+			for (let i = 0; i + 2 < part.index.length; i += 3) {
+				a.fromArray(part.position, part.index[i] * 3);
+				b.fromArray(part.position, part.index[i + 1] * 3);
+				c.fromArray(part.position, part.index[i + 2] * 3);
+				const dot = b.sub(a).cross(c.sub(a)).normalize().dot(front);
+				geometry.addGroup(i, 3, dot > 0.95 ? 1 : dot < -0.95 ? 2 : 0);
+			}
+		}
 		if (part.uv?.length === (part.position.length / 3) * 2)
 			geometry.setAttribute("uv", new THREE.Float32BufferAttribute(part.uv, 2));
 		geometry.computeVertexNormals();
@@ -87,7 +100,7 @@ export async function createPanelViewer(
 			});
 			materials.set(materialKey, material);
 		}
-		const mesh = new THREE.Mesh(geometry, material);
+		const mesh = new THREE.Mesh<typeof geometry, typeof material | (typeof material)[]>(geometry, material);
 		group.add(mesh);
 		const edges = new THREE.EdgesGeometry(geometry, 20);
 		geometries.push(edges);
@@ -142,6 +155,7 @@ export async function createPanelViewer(
 			part,
 			group,
 			mesh,
+			material,
 			selectedOutline,
 			pivot: pivot.sub(center),
 			middle: middle.sub(center),
@@ -254,7 +268,7 @@ export async function createPanelViewer(
 		renderer.domElement.dataset.doorProgress = String(
 			Math.round(doorProgress * 100),
 		);
-		for (const material of materials.values()) {
+		for (const material of [...materials.values(), doubleFaceMaterial, secondFaceMaterial]) {
 			const transparent = s.xray;
 			if (material.transparent !== transparent) {
 				material.transparent = transparent;
@@ -271,6 +285,8 @@ export async function createPanelViewer(
 		hingeMaterial.opacity = fadeHardware ? 0.28 : 1;
 		hingeMaterial.depthWrite = !fadeHardware;
 		for (const panel of panels) {
+			const highlight = s.doubleFace && panel.part.doubleFace === true && panel.mesh.geometry.groups.length > 0;
+			panel.mesh.material = highlight ? [panel.material, doubleFaceMaterial, secondFaceMaterial] : panel.material;
 			panel.group.visible =
 				!(s.hideDoors && panel.part.isDoor) &&
 				!(panel.part.id && hiddenPanelIds.has(panel.part.id));
@@ -331,6 +347,8 @@ export async function createPanelViewer(
 			sprite.material.dispose();
 		});
 		materials.forEach((material) => material.dispose());
+		doubleFaceMaterial.dispose();
+		secondFaceMaterial.dispose();
 		textures.forEach((texture) => texture.dispose());
 		hingeMaterial.dispose();
 		outlineMaterial.dispose();

@@ -153,7 +153,16 @@ function prepare(model, orderId, panels = []) {
 			if (motion) doorOpenType = motion.opening;
 			const texture = uv.length && typeof model?.textureImage === 'string' && /^\d{1,30}$/.test(model.textureImage) ? model.textureImage : null;
 			const color = Number.isInteger(model?.color) && model.color >= 0 && model.color <= 0xffffff ? model.color : null;
-			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
+			const faceAxis = { '00': [0, 0, 1], '01': [1, 0, 0], '02': [0, -1, 0] }[model?.plankType];
+			const world = faceAxis && worldMatrix(model, models);
+			let hplFrontNormal;
+			if (world) {
+				const direction = new THREE.Vector3().fromArray(faceAxis);
+				if (world.determinant() < 0) direction.applyMatrix3(new THREE.Matrix3().setFromMatrix4(world)).normalize();
+				else { const rotation = new THREE.Quaternion(); world.decompose(new THREE.Vector3(), rotation, new THREE.Vector3()); direction.applyQuaternion(rotation).normalize(); }
+				hplFrontNormal = direction.toArray();
+			}
+			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(['Y', 'N'].includes(model?.plankMateriel?.doubleFaceFlag) ? { doubleFace: model.plankMateriel.doubleFaceFlag === 'Y' } : {}), ...(hplFrontNormal ? { hplFrontNormal } : {}), ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
 		});
 		const hardware = (doc.models || []).filter((item) => item.className === 'BasePlankHardwareModel' || item.className === 'BasePlankHardwareHoleModel');
 		const room = { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches, hardware };

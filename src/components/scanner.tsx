@@ -134,7 +134,6 @@ export function Scanner({
 				return;
 			}
 
-			// Barcode scanners send printable characters; ignore icons and control keys.
 			if (event.key.length === 1 && /^[\x20-\x7e]$/.test(event.key))
 				keyboardBuffer.current += event.key;
 		};
@@ -169,7 +168,11 @@ export function Scanner({
 					aria-hidden="true"
 				/>
 			</div>
-			{statuses && <p className="px-2 mb-2 shrink-0 text-xs font-medium text-muted-foreground">Status Barang Scan</p>}
+			{statuses && (
+				<p className="px-2 mb-2 shrink-0 text-xs font-medium text-muted-foreground">
+					Status Barang Scan
+				</p>
+			)}
 			{statuses && (
 				<div className="mb-3 flex items-center gap-3">
 					<DropdownMenu>
@@ -203,21 +206,25 @@ export function Scanner({
 									if (status) onStatusChange?.(status);
 								}}
 							>
-							{statuses.flatMap((status) => {
-								const option = statusOptions.find(
-									(item) => item.status === status,
-								);
-								if (!option) return [];
-								const Icon = option.icon;
-								return (
-									<DropdownMenuRadioItem key={status} value={status} closeOnClick>
-										<Badge variant={option.variant}>
-											<Icon />
-											{option.label}
-										</Badge>
-									</DropdownMenuRadioItem>
-								);
-							})}
+								{statuses.flatMap((status) => {
+									const option = statusOptions.find(
+										(item) => item.status === status,
+									);
+									if (!option) return [];
+									const Icon = option.icon;
+									return (
+										<DropdownMenuRadioItem
+											key={status}
+											value={status}
+											closeOnClick
+										>
+											<Badge variant={option.variant}>
+												<Icon />
+												{option.label}
+											</Badge>
+										</DropdownMenuRadioItem>
+									);
+								})}
 							</DropdownMenuRadioGroup>
 						</DropdownMenuContent>
 					</DropdownMenu>

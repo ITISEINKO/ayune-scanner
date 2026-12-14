@@ -11,7 +11,11 @@ import {
 	stageAdminProjectSnapshot,
 } from "@/lib/db";
 import { createHash, randomUUID } from "node:crypto";
-import { getPanelProject, invalidateProjectLists, panelListId } from "@/lib/projects";
+import {
+	getPanelProject,
+	invalidateProjectLists,
+	panelListId,
+} from "@/lib/projects";
 import { clickUpHeaders } from "@/lib/clickup";
 import { getScanStatus, serialNumberOf } from "@/lib/projectSerialCache";
 import { applyProjectStatusChanges } from "@/lib/projectStatus";
@@ -56,7 +60,8 @@ export const loadCurrentStatusDuration = async (
 			signal,
 		},
 	);
-	if (!response.ok) return { minutes: null, since: null, inProgressSince: null };
+	if (!response.ok)
+		return { minutes: null, since: null, inProgressSince: null };
 	const body = (await response.json().catch(() => null)) as {
 		current_status?: {
 			status?: unknown;
@@ -67,9 +72,14 @@ export const loadCurrentStatusDuration = async (
 			total_time?: { since?: unknown };
 		}[];
 	} | null;
-	const currentIsInProgress = body?.current_status?.status?.toString().toLowerCase() === "in progress";
-	const minutes = currentIsInProgress ? body?.current_status?.total_time?.by_minute : null;
-	const since = currentIsInProgress ? body?.current_status?.total_time?.since : null;
+	const currentIsInProgress =
+		body?.current_status?.status?.toString().toLowerCase() === "in progress";
+	const minutes = currentIsInProgress
+		? body?.current_status?.total_time?.by_minute
+		: null;
+	const since = currentIsInProgress
+		? body?.current_status?.total_time?.since
+		: null;
 	const historicalInProgressSince = Array.isArray(body?.status_history)
 		? body.status_history.find(
 				(entry) => entry.status?.toString().toLowerCase() === "in progress",
@@ -78,9 +88,10 @@ export const loadCurrentStatusDuration = async (
 	const inProgressSince = currentIsInProgress
 		? (body?.current_status?.total_time?.since ?? historicalInProgressSince)
 		: historicalInProgressSince;
-	const inProgressTimestamp = typeof inProgressSince === "string" || typeof inProgressSince === "number"
-		? String(inProgressSince)
-		: null;
+	const inProgressTimestamp =
+		typeof inProgressSince === "string" || typeof inProgressSince === "number"
+			? String(inProgressSince)
+			: null;
 	return {
 		minutes:
 			typeof minutes === "number" && Number.isFinite(minutes) && minutes >= 0
@@ -90,7 +101,10 @@ export const loadCurrentStatusDuration = async (
 			typeof since === "string" || typeof since === "number"
 				? String(since)
 				: null,
-		inProgressSince: inProgressTimestamp && asDate(inProgressTimestamp) ? inProgressTimestamp : null,
+		inProgressSince:
+			inProgressTimestamp && asDate(inProgressTimestamp)
+				? inProgressTimestamp
+				: null,
 	};
 };
 
@@ -100,10 +114,18 @@ const loadProjectStartDate = async (
 	startDate: string | null,
 	startDateSource?: "start-date" | "in-progress-status" | null,
 ) => {
-	if (startDate) return { startDate, startDateSource: startDateSource ?? "start-date" };
-	const status = await loadCurrentStatusDuration(token, taskId, AbortSignal.timeout(15_000)).catch(() => null);
+	if (startDate)
+		return { startDate, startDateSource: startDateSource ?? "start-date" };
+	const status = await loadCurrentStatusDuration(
+		token,
+		taskId,
+		AbortSignal.timeout(15_000),
+	).catch(() => null);
 	return status?.inProgressSince
-		? { startDate: status.inProgressSince, startDateSource: "in-progress-status" as const }
+		? {
+				startDate: status.inProgressSince,
+				startDateSource: "in-progress-status" as const,
+			}
 		: { startDate: null, startDateSource: null };
 };
 
@@ -153,29 +175,53 @@ const itemIdFor = (
 	return null;
 };
 
-const completedSnapshotKey = (token: string, taskId: string) => `completed:${createHash("sha256")
-	.update(JSON.stringify([token, panelListId(), taskId])).digest("hex")}`;
+const completedSnapshotKey = (token: string, taskId: string) =>
+	`completed:${createHash("sha256")
+		.update(JSON.stringify([token, panelListId(), taskId]))
+		.digest("hex")}`;
 
-export const completeProject = async (token: string, taskId: string, userId: string) => {
+export const completeProject = async (
+	token: string,
+	taskId: string,
+	userId: string,
+) => {
 	let task = await getPanelProject(token, taskId);
 	const status = task.status?.status?.toLowerCase();
 	if (status !== "in progress" && status !== "complete")
 		throw new Error("PROJECT_STATUS_CHANGED");
-	const project = { task_id: taskId, name: task.name ?? null, custom_id: task.custom_id ?? null };
+	const project = {
+		task_id: taskId,
+		name: task.name ?? null,
+		custom_id: task.custom_id ?? null,
+	};
 	let dashboard: ProjectDashboard;
 	if (status === "complete") {
 		dashboard = await getCompletedProjectDashboard(token, project);
 	} else {
 		const scopeKey = completedSnapshotKey(token, taskId);
 		const refreshId = randomUUID();
-		if (!(await claimAdminProjectRefresh(scopeKey, refreshId))) throw new Error("PROJECT_SYNC_IN_PROGRESS");
+		if (!(await claimAdminProjectRefresh(scopeKey, refreshId)))
+			throw new Error("PROJECT_SYNC_IN_PROGRESS");
 		try {
 			task = await getPanelProject(token, taskId);
-			if (task.status?.status?.toLowerCase() !== "in progress") throw new Error("PROJECT_STATUS_CHANGED");
-			const tasks = await loadDescendantTasks(token, taskId, AbortSignal.timeout(45_000));
-			if (tasks.some((component) => serialNumberOf(component)?.trim() && !getScanStatus(component)))
+			if (task.status?.status?.toLowerCase() !== "in progress")
+				throw new Error("PROJECT_STATUS_CHANGED");
+			const tasks = await loadDescendantTasks(
+				token,
+				taskId,
+				AbortSignal.timeout(45_000),
+			);
+			if (
+				tasks.some(
+					(component) =>
+						serialNumberOf(component)?.trim() && !getScanStatus(component),
+				)
+			)
 				throw new Error("PROJECT_HAS_UNSCANNED_SERIALS");
-			dashboard = await buildProjectDashboard(token, project, { parent: task, tasks });
+			dashboard = await buildProjectDashboard(token, project, {
+				parent: task,
+				tasks,
+			});
 			const names = await getPpicMemberNames([userId]);
 			dashboard.completion = {
 				completedAt: null,
@@ -183,20 +229,30 @@ export const completeProject = async (token: string, taskId: string, userId: str
 				completedBy: { userId, name: names[userId] ?? userId },
 				source: "completion",
 			};
-			// Persist the review before changing ClickUp so a failed final save can be recovered on retry.
+
 			await stageAdminProjectSnapshot(scopeKey, refreshId, dashboard);
-			const response = await fetch(`https://api.clickup.com/api/v2/task/${encodeURIComponent(taskId)}`, {
-				method: "PUT",
-				headers: { ...clickUpHeaders(token), "Content-Type": "application/json" },
-				body: JSON.stringify({ status: "complete" }),
-			});
+			const response = await fetch(
+				`https://api.clickup.com/api/v2/task/${encodeURIComponent(taskId)}`,
+				{
+					method: "PUT",
+					headers: {
+						...clickUpHeaders(token),
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({ status: "complete" }),
+				},
+			);
 			if (!response.ok) throw clickUpError(response);
 			dashboard = withCompletedProjectInsights({
 				...dashboard,
 				project: { ...dashboard.project, status: "complete" },
-				completion: { ...dashboard.completion, completedAt: new Date().toISOString() },
+				completion: {
+					...dashboard.completion,
+					completedAt: new Date().toISOString(),
+				},
 			});
-			if (!(await finishAdminProjectRefresh(scopeKey, refreshId, dashboard))) throw new Error("PROJECT_SYNC_SUPERSEDED");
+			if (!(await finishAdminProjectRefresh(scopeKey, refreshId, dashboard)))
+				throw new Error("PROJECT_SYNC_SUPERSEDED");
 		} catch (cause) {
 			await finishAdminProjectRefresh(scopeKey, refreshId);
 			throw cause;
@@ -281,7 +337,11 @@ const buildProjectDashboard = async (
 			custom_id: parent.custom_id ?? null,
 			status: parent.status?.status ?? null,
 			startDate: parent.start_date ?? currentStatus.inProgressSince,
-			startDateSource: parent.start_date ? "start-date" : currentStatus.inProgressSince ? "in-progress-status" : null,
+			startDateSource: parent.start_date
+				? "start-date"
+				: currentStatus.inProgressSince
+					? "in-progress-status"
+					: null,
 			dueDate: parent.due_date ?? null,
 		},
 		items: dashboardItems,
@@ -300,18 +360,30 @@ const buildProjectDashboard = async (
 	};
 };
 
-export const getCompletedProjectDashboard = async (token: string, project: SelectedProject) => {
-	// Verify current ClickUp access before returning a frozen snapshot.
+export const getCompletedProjectDashboard = async (
+	token: string,
+	project: SelectedProject,
+) => {
 	const parent = await getPanelProject(token, project.task_id);
-	if (parent.status?.status?.toLowerCase() !== "complete") throw new Error("PROJECT_STATUS_CHANGED");
+	if (parent.status?.status?.toLowerCase() !== "complete")
+		throw new Error("PROJECT_STATUS_CHANGED");
 	const scopeKey = completedSnapshotKey(token, project.task_id);
 	const saved = await getAdminProjectSnapshot(scopeKey);
 	if (saved?.project.status === "complete" && saved.completion) {
-		const start = await loadProjectStartDate(token, project.task_id, parent.start_date ?? saved.project.startDate, parent.start_date ? "start-date" : saved.project.startDateSource);
-		return withCompletedProjectInsights({ ...saved, project: { ...saved.project, ...start } });
+		const start = await loadProjectStartDate(
+			token,
+			project.task_id,
+			parent.start_date ?? saved.project.startDate,
+			parent.start_date ? "start-date" : saved.project.startDateSource,
+		);
+		return withCompletedProjectInsights({
+			...saved,
+			project: { ...saved.project, ...start },
+		});
 	}
 	const refreshId = randomUUID();
-	if (!(await claimAdminProjectRefresh(scopeKey, refreshId))) throw new Error("PROJECT_SYNC_IN_PROGRESS");
+	if (!(await claimAdminProjectRefresh(scopeKey, refreshId)))
+		throw new Error("PROJECT_SYNC_IN_PROGRESS");
 	try {
 		const current = await getAdminProjectSnapshot(scopeKey);
 		if (current?.project.status === "complete" && current.completion) {
@@ -322,29 +394,39 @@ export const getCompletedProjectDashboard = async (token: string, project: Selec
 				parent.start_date ?? current.project.startDate,
 				parent.start_date ? "start-date" : current.project.startDateSource,
 			);
-			return withCompletedProjectInsights({ ...current, project: { ...current.project, ...start } });
+			return withCompletedProjectInsights({
+				...current,
+				project: { ...current.project, ...start },
+			});
 		}
-		const dashboard = current?.completion ? current : await buildProjectDashboard(token, project, { parent });
-		const start = parent.start_date || dashboard.project.startDate || current?.completion
-			? await loadProjectStartDate(
-				token,
-				project.task_id,
-				parent.start_date ?? dashboard.project.startDate,
-				parent.start_date ? "start-date" : dashboard.project.startDateSource,
-			)
-			: { startDate: null, startDateSource: null };
+		const dashboard = current?.completion
+			? current
+			: await buildProjectDashboard(token, project, { parent });
+		const start =
+			parent.start_date || dashboard.project.startDate || current?.completion
+				? await loadProjectStartDate(
+						token,
+						project.task_id,
+						parent.start_date ?? dashboard.project.startDate,
+						parent.start_date
+							? "start-date"
+							: dashboard.project.startDateSource,
+					)
+				: { startDate: null, startDateSource: null };
 		const archived = withCompletedProjectInsights({
 			...dashboard,
 			project: { ...dashboard.project, status: "complete", ...start },
 			completion: {
 				completedAt: parent.date_closed ?? parent.date_done ?? null,
-				capturedAt: dashboard.completion?.capturedAt ?? new Date().toISOString(),
-				// A legacy or recovered completion cannot prove who performed the ClickUp update.
+				capturedAt:
+					dashboard.completion?.capturedAt ?? new Date().toISOString(),
+
 				completedBy: null,
 				source: dashboard.completion?.source ?? "first-view",
 			},
 		});
-		if (!(await finishAdminProjectRefresh(scopeKey, refreshId, archived))) throw new Error("PROJECT_SYNC_SUPERSEDED");
+		if (!(await finishAdminProjectRefresh(scopeKey, refreshId, archived)))
+			throw new Error("PROJECT_SYNC_SUPERSEDED");
 		return archived;
 	} catch (cause) {
 		await finishAdminProjectRefresh(scopeKey, refreshId);
@@ -357,7 +439,9 @@ export const getProjectDashboard = async (
 	project: SelectedProject,
 	refresh = false,
 ) => {
-	const archived = await getAdminProjectSnapshot(completedSnapshotKey(token, project.task_id));
+	const archived = await getAdminProjectSnapshot(
+		completedSnapshotKey(token, project.task_id),
+	);
 	if (archived?.project.status === "complete" && archived.completion) {
 		const current = await getPanelProject(token, project.task_id);
 		if (current.status?.status?.toLowerCase() === "complete") {
@@ -367,13 +451,16 @@ export const getProjectDashboard = async (
 				current.start_date ?? archived.project.startDate,
 				current.start_date ? "start-date" : archived.project.startDateSource,
 			);
-			return withCompletedProjectInsights({ ...archived, project: { ...archived.project, ...start } });
+			return withCompletedProjectInsights({
+				...archived,
+				project: { ...archived.project, ...start },
+			});
 		}
 		refresh = true;
 	}
 	const sourceToken = process.env.CLICKUP_TOKEN;
 	if (!sourceToken) throw new Error("DASHBOARD_TOKEN_MISSING");
-	// All authorized admins use the server account's project snapshot and refresh lease.
+
 	const scopeKey = createHash("sha256")
 		.update(JSON.stringify([sourceToken, panelListId(), project.task_id]))
 		.digest("hex");
@@ -383,7 +470,6 @@ export const getProjectDashboard = async (
 		if (!(await claimAdminProjectRefresh(scopeKey, refreshId)))
 			throw new Error("PROJECT_SYNC_IN_PROGRESS");
 		try {
-			// A concurrent first load may have finished between the read and lease acquisition.
 			dashboard = refresh ? null : await getAdminProjectSnapshot(scopeKey);
 			if (!dashboard) {
 				const serviceUserId = await clickUpUserIdForToken(sourceToken);
