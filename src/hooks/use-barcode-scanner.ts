@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Html5Qrcode } from "html5-qrcode";
 
 const beep = () => {
 	const AudioContextClass =
@@ -18,12 +17,29 @@ const beep = () => {
 	oscillator.addEventListener("ended", () => context.close());
 };
 
+type CameraCapabilities = MediaTrackCapabilities & { focusMode?: string[] };
+
+const applyCamera = (track: MediaStreamTrack | undefined, constraint: object) =>
+	track?.applyConstraints({
+		advanced: [constraint],
+	} as MediaTrackConstraints) ?? Promise.resolve();
+
+const focusContinuous = async (track: MediaStreamTrack | undefined) => {
+	const caps = track?.getCapabilities?.() as CameraCapabilities | undefined;
+	if (caps?.focusMode?.includes("continuous"))
+		await applyCamera(track, { focusMode: "continuous" }).catch(() => {});
+};
+
 export function useBarcodeScanner(
 	elementId: string,
 	onDetected: (value: string) => void,
 ) {
-	const scanner = useRef<Html5Qrcode | null>(null);
-	const locked = useRef(false);
+	const stream = useRef<MediaStream | null>(null);
+	const video = useRef<HTMLVideoElement | null>(null);
+	const timer = useRef<number | null>(null);
+	// Bumped by stop() so an in-flight start() knows it was cancelled.
+	const session = useRef(0);
+	const busy = useRef(false);
 	const onDetectedRef = useRef(onDetected);
 	const [isScanning, setIsScanning] = useState(false);
 	const [torchOn, setTorchOn] = useState(false);
@@ -31,67 +47,82 @@ export function useBarcodeScanner(
 	onDetectedRef.current = onDetected;
 
 	const stop = useCallback(async () => {
-		const instance = scanner.current;
-		scanner.current = null;
+		session.current++;
+		busy.current = false;
+		if (timer.current) clearTimeout(timer.current);
+		timer.current = null;
+		stream.current?.getTracks().forEach((track) => track.stop());
+		stream.current = null;
+		video.current?.remove();
+		video.current = null;
 		setIsScanning(false);
 		setTorchOn(false);
-		if (!instance) return;
-		try {
-			if (instance.isScanning) await instance.stop();
-		} catch {}
-		try {
-			await instance.clear();
-		} catch {}
 	}, []);
 
 	const start = useCallback(async () => {
-		if (scanner.current || !navigator.mediaDevices?.getUserMedia) {
-			if (!navigator.mediaDevices?.getUserMedia)
-				setError("Camera is not available in this browser.");
+		if (busy.current) return;
+		if (!navigator.mediaDevices?.getUserMedia) {
+			setError("Camera is not available in this browser.");
 			return;
 		}
+		busy.current = true;
+		const id = session.current;
 		setError(null);
-		const { Html5Qrcode } = await import("html5-qrcode");
-		const instance = new Html5Qrcode(elementId, { verbose: false });
-		scanner.current = instance;
 		try {
-			await instance.start(
-				{ facingMode: "environment" },
-				{ fps: 10, qrbox: { width: 260, height: 160 } },
-				(decodedText) => {
-					if (locked.current) return;
-					locked.current = true;
-					beep();
-					navigator.vibrate?.(100);
-					void stop()
-						.then(() => onDetectedRef.current(decodedText))
-						.finally(() => {
-							locked.current = false;
-						});
+			// Keeps the native detector (Android Chrome); adds zxing-cpp WASM elsewhere (iOS).
+			await import("barcode-detector/polyfill");
+			const detector = new BarcodeDetector();
+			const media = await navigator.mediaDevices.getUserMedia({
+				audio: false,
+				video: {
+					facingMode: { ideal: "environment" },
+					width: { ideal: 1920 },
+					height: { ideal: 1080 },
 				},
-				() => undefined,
-			);
+			});
+			if (session.current !== id) {
+				media.getTracks().forEach((track) => track.stop());
+				return;
+			}
+			stream.current = media;
+			const el = document.createElement("video");
+			el.muted = true;
+			el.playsInline = true;
+			el.setAttribute("playsinline", "");
+			el.srcObject = media;
+			document.getElementById(elementId)?.append(el);
+			video.current = el;
+			await el.play();
+			if (session.current !== id) return;
 			setIsScanning(true);
-			try {
-				const capabilities = instance.getRunningTrackCapabilities() as Record<
-					string,
-					unknown
-				>;
-				if (
-					Array.isArray(capabilities.focusMode) &&
-					capabilities.focusMode.includes("continuous")
-				) {
-					await instance.applyVideoConstraints({
-						advanced: [{ focusMode: "continuous" }],
-					} as unknown as MediaTrackConstraints);
-				}
-			} catch {}
+			void focusContinuous(media.getVideoTracks()[0]);
+
+			const scan = async () => {
+				if (video.current !== el) return;
+				try {
+					const codes = await detector.detect(el);
+					// Several labels in frame: take the one nearest the centre guide.
+					const cx = el.videoWidth / 2;
+					const cy = el.videoHeight / 2;
+					const distance = ({ boundingBox: b }: DetectedBarcode) =>
+						Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy);
+					const code = codes
+						.filter((item) => item.rawValue)
+						.sort((a, b) => distance(a) - distance(b))[0];
+					if (code && video.current === el) {
+						beep();
+						navigator.vibrate?.(100);
+						await stop();
+						onDetectedRef.current(code.rawValue);
+						return;
+					}
+				} catch {}
+				if (video.current === el) timer.current = window.setTimeout(scan, 100);
+			};
+			void scan();
 		} catch {
-			scanner.current = null;
-			try {
-				if (instance.isScanning) await instance.stop();
-				await instance.clear();
-			} catch {}
+			if (session.current !== id) return;
+			await stop();
 			setError(
 				"Camera could not be opened. Allow camera access and try again.",
 			);
@@ -99,37 +130,21 @@ export function useBarcodeScanner(
 	}, [elementId, stop]);
 
 	const toggleTorch = useCallback(async () => {
-		if (!scanner.current) return;
+		const track = stream.current?.getVideoTracks()[0];
+		if (!track) return;
 		try {
-			await scanner.current.applyVideoConstraints({
-				advanced: [{ torch: !torchOn }],
-			} as unknown as MediaTrackConstraints);
+			await applyCamera(track, { torch: !torchOn });
 			setTorchOn((value) => !value);
 		} catch {
 			setError("This camera does not support its torch.");
 		}
 	}, [torchOn]);
 
-	const refocus = useCallback(async () => {
-		const instance = scanner.current;
-		if (!instance?.isScanning) return;
-		const focusModes = (
-			instance.getRunningTrackCapabilities() as Record<string, unknown>
-		).focusMode;
-		const mode = Array.isArray(focusModes)
-			? focusModes.includes("single-shot")
-				? "single-shot"
-				: focusModes.includes("continuous")
-					? "continuous"
-					: null
-			: null;
-		if (!mode) return;
-		try {
-			await instance.applyVideoConstraints({
-				advanced: [{ focusMode: mode }],
-			} as unknown as MediaTrackConstraints);
-		} catch {}
-	}, []);
+	// Re-asserting continuous AF nudges it to refocus; single-shot can lock focus on some Androids.
+	const refocus = useCallback(
+		() => focusContinuous(stream.current?.getVideoTracks()[0]),
+		[],
+	);
 
 	useEffect(
 		() => () => {

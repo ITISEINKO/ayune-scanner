@@ -291,7 +291,9 @@ export function Scanner({
 						<Camera className="mb-4 size-10" />
 						<span>Siap untuk membuka kamera</span>
 					</div>
-				) : null}
+				) : (
+					<div className="pointer-events-none absolute left-1/2 top-1/2 h-3/5 w-3/4 -translate-x-1/2 -translate-y-1/2 rounded-lg border-2 border-white/80 shadow-[0_0_0_9999px_rgb(0_0_0/0.35)]" />
+				)}
 			</div>
 			{error && (
 				<Alert variant="destructive" className="mt-3">
