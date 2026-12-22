@@ -4,7 +4,7 @@ import { getPanelLocation } from "@/lib/panelLocationSnapshot";
 import { getAppSession } from "@/lib/session";
 import {
 	listTrialModels,
-	readTrialModel,
+	readTrialRooms,
 	searchTrialPanels,
 } from "@/lib/trialPublicModels";
 import type { PanelLocationView } from "@/types/panelLocation";
@@ -17,7 +17,9 @@ const CariLokasi = async ({
 }: {
 	searchParams: Promise<{ barcode?: string; model?: string; source?: string }>;
 }) => {
-	const session = await getAppSession();
+	// Started now, awaited at the end: the session lookup is several remote round trips and nothing below needs it.
+	const sessionLookup = getAppSession();
+	sessionLookup.catch(() => {}); // the await below reports it; this only covers an earlier notFound()
 	const { barcode = "", model, source } = await searchParams;
 	if (typeof barcode !== "string" || barcode.length > 100) notFound();
 	if (source !== undefined && source !== "old") notFound();
@@ -37,16 +39,12 @@ const CariLokasi = async ({
 		if (model) {
 			const selected = models.find((item) => item.id === model);
 			if (!selected?.activeRevision) notFound();
-			const snapshot = await readTrialModel(
-				selected.id,
-				selected.activeRevision,
-			);
-			if (!snapshot) notFound();
+			const rooms = await readTrialRooms(selected.id, selected.activeRevision);
 			selectedModel = {
 				id: selected.id,
 				name: selected.name,
 				revision: selected.activeRevision,
-				rooms: snapshot.rooms.map(({ id, name }) => ({ id, name })),
+				rooms: rooms.map(({ id, name }) => ({ id, name })),
 			};
 		}
 	}
@@ -64,10 +62,10 @@ const CariLokasi = async ({
 								model.id === match.modelId &&
 								model.activeRevision === match.revision,
 						)?.activeRevision;
-						const snapshot = revision
-							? await readTrialModel(match.modelId, revision)
+						const rooms = revision
+							? await readTrialRooms(match.modelId, revision)
 							: null;
-						const room = snapshot?.rooms.find(
+						const room = rooms?.find(
 							(item) =>
 								item.id === match.roomId &&
 								item.matches.some(
@@ -111,7 +109,7 @@ const CariLokasi = async ({
 			models={models.map(({ id, name }) => ({ id, name }))}
 			selectedModel={selectedModel}
 			oldSource={source === "old"}
-			hasNavigation={Boolean(session)}
+			hasNavigation={Boolean(await sessionLookup)}
 		/>
 	);
 };

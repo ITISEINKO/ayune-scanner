@@ -3,6 +3,7 @@ import { getAppSession } from "@/lib/session";
 import { getProfile } from "@/features/profile/getProfile";
 
 export async function AdminProfilePage() {
-	const session = await getAppSession();
-	return <ProfileLayout role={session?.role ?? "SUPER_ADMIN"} initialProfile={await getProfile()} adminWorkspace />;
+	// Together: the profile row loads while the access check runs.
+	const [session, profile] = await Promise.all([getAppSession(), getProfile()]);
+	return <ProfileLayout role={session?.role ?? "SUPER_ADMIN"} initialProfile={profile} adminWorkspace />;
 }

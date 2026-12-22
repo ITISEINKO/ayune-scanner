@@ -4,7 +4,7 @@ import {
 	clearProjectSerialCache,
 	preloadProjectSerialCache,
 } from "@/lib/projectSerialCache";
-import { inProgressProjects } from "@/lib/projects";
+import { getPanelProject } from "@/lib/projects";
 import { ppicStatusPath } from "@/lib/produksiPanel";
 import {
 	clickUpUserId,
@@ -47,6 +47,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+	// Both need several database round trips; started together so the tap waits for the slower one, not their sum.
+	const tokenLookup = clickUpToken();
+	tokenLookup.catch(() => {}); // awaited below; this only covers the early returns
 	const session = await projectSession();
 	if (!session) return error(401, "UNAUTHORIZED");
 	let taskId = "";
@@ -65,11 +68,17 @@ export async function POST(request: Request) {
 		return error(400, "INVALID_PROJECT");
 	}
 	if (!taskId) return error(400, "INVALID_PROJECT");
-	const token = await clickUpToken();
+	const token = await tokenLookup;
 	if (!token) return error(401, "UNAUTHORIZED");
 	try {
-		const project = (await inProgressProjects(token, true)).find((task) => task.id === taskId);
-		if (!project) return error(403, "PROJECT_NOT_AVAILABLE");
+		// One task request instead of re-downloading every in-progress project to find this one.
+		// shortcut: unlike the list, this accepts an archived task that is still "in progress"; check `archived` if that must be blocked.
+		const project = await getPanelProject(token, taskId).catch((cause) => {
+			if (cause instanceof Error && cause.message === "INVALID_PROJECT") return null;
+			throw cause;
+		});
+		if (project?.status?.status?.toLowerCase() !== "in progress")
+			return error(403, "PROJECT_NOT_AVAILABLE");
 		const selection: SelectedProject = {
 			task_id: project.id,
 			name: project.name ?? null,

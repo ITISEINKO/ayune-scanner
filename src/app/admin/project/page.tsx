@@ -4,7 +4,7 @@ import {
 	getCompletedProjectDashboard,
 	getProjectDashboard,
 } from "@/lib/projectDashboard";
-import { isPpicSuperAdmin } from "@/lib/db";
+import { hasPpicAdminAccess } from "@/types/ppic";
 import {
 	clickUpToken,
 	getAppSession,
@@ -33,9 +33,10 @@ export default async function ProjectDetail({
 		clickUpToken(),
 	]);
 	if (!token) redirect("/login");
-	const userId = (await getAppSession())?.user_id;
-	if (!userId) redirect("/login");
-	if (!(await isPpicSuperAdmin(userId))) redirect("/unauthorized");
+	const session = await getAppSession();
+	if (!session) redirect("/login");
+	// The session's role was read from the database in this same request, so a second role query adds only latency.
+	if (!hasPpicAdminAccess(session.role)) redirect("/unauthorized");
 	try {
 		const dashboard = await (params.review === "completed"
 			? getCompletedProjectDashboard(token, project)

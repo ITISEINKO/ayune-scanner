@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import type { PublicRoomGeometry, TrialPublicModel } from "@/types/publicModel";
 
@@ -224,6 +225,19 @@ export async function readTrialModel(id: string, revision: string) {
 		textures: { id: string; mime: string; image: string }[];
 	};
 }
+
+// The revision is the snapshot's content hash, so the room index never goes stale.
+// Pages use this instead of loading the whole snapshot (geometry + textures) for room names.
+export const readTrialRooms = unstable_cache(
+	async (id: string, revision: string) => {
+		const snapshot = await readTrialModel(id, revision);
+		// Thrown, not returned: a cached null would outlive a later import of this revision.
+		if (!snapshot) throw new Error("REVISION_NOT_FOUND");
+		return snapshot.rooms.map(({ id, name, matches }) => ({ id, name, matches }));
+	},
+	["trial-model-rooms"],
+	{ revalidate: false },
+);
 
 export function roomGeometry(room: {
 	data: string;

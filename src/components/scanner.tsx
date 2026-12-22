@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
 	Camera,
 	BadgeCheck,
@@ -25,6 +25,7 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { STATUS_BADGE_CLASS_NAME, STATUS_COLOR_CONFIG } from "@/lib/colorStatusConfig";
 import type { PpicStatus, PpicStatuses } from "@/types/ppic";
 
 type Props = {
@@ -38,36 +39,18 @@ type Props = {
 
 type ScanMode = "camera" | "keyboard";
 
-const statusOptions = [
-	{
-		status: "BARANG_DITERIMA",
-		label: "Barang Diterima",
-		icon: PackageCheck,
-		variant: "green",
-		className: "bg-emerald-100 text-emerald-700",
-	},
-	{
-		status: "SEDANG_DIPACKING",
-		label: "Sedang Dipacking",
-		icon: Package,
-		variant: "blue",
-		className: "bg-blue-100 text-blue-700",
-	},
-	{
-		status: "TERPASANG_DIGUNAKAN",
-		label: "Terpasang / Digunakan",
-		icon: BadgeCheck,
-		variant: "purple",
-		className: "bg-violet-100 text-violet-700",
-	},
-	{
-		status: "DALAM_PROSES_RETUR",
-		label: "Dalam Proses Retur",
-		icon: RotateCcw,
-		variant: "destructive",
-		className: "bg-red-100 text-red-700",
-	},
-] as const;
+// Labels and colours come from STATUS_COLOR_CONFIG; only the icon is scanner-specific.
+const statusIcons = {
+	BARANG_DITERIMA: PackageCheck,
+	SEDANG_DIPACKING: Package,
+	TERPASANG_DIGUNAKAN: BadgeCheck,
+	DALAM_PROSES_RETUR: RotateCcw,
+} satisfies Record<PpicStatus, typeof Package>;
+const statusStyle = (status: PpicStatus) =>
+	({
+		"--status-color": STATUS_COLOR_CONFIG[status].color,
+		"--status-text-color": STATUS_COLOR_CONFIG[status].textColor,
+	}) as CSSProperties;
 
 export function Scanner({
 	onDetected,
@@ -78,9 +61,7 @@ export function Scanner({
 	onStatusChange,
 }: Props) {
 	const [mode, setMode] = useState<ScanMode>("camera");
-	const selectedStatusOption = statusOptions.find(
-		(option) => option.status === selectedStatus,
-	);
+	const SelectedIcon = selectedStatus && statusIcons[selectedStatus];
 	const keyboardBuffer = useRef("");
 	const keyboardInput = useRef<HTMLInputElement>(null);
 	const keyboardSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(
@@ -181,14 +162,15 @@ export function Scanner({
 								<Button
 									variant="outline"
 									aria-label="Choose scan status"
-									className={`h-11 min-w-0 flex-1 justify-start border-0 font-semibold ${selectedStatusOption?.className ?? "bg-background"}`}
+									className={`h-11 min-w-0 flex-1 justify-start border-0 font-semibold ${selectedStatus ? STATUS_BADGE_CLASS_NAME : "bg-background"}`}
+									style={selectedStatus && statusStyle(selectedStatus)}
 								/>
 							}
 						>
-							{selectedStatusOption ? (
+							{selectedStatus && SelectedIcon ? (
 								<>
-									<selectedStatusOption.icon />
-									<span>{selectedStatusOption.label}</span>
+									<SelectedIcon />
+									<span>{STATUS_COLOR_CONFIG[selectedStatus].label}</span>
 									<ChevronDown className="ml-auto" />
 								</>
 							) : (
@@ -206,21 +188,21 @@ export function Scanner({
 									if (status) onStatusChange?.(status);
 								}}
 							>
-								{statuses.flatMap((status) => {
-									const option = statusOptions.find(
-										(item) => item.status === status,
-									);
-									if (!option) return [];
-									const Icon = option.icon;
+								{statuses.map((status) => {
+									const Icon = statusIcons[status];
 									return (
 										<DropdownMenuRadioItem
 											key={status}
 											value={status}
 											closeOnClick
 										>
-											<Badge variant={option.variant}>
+											<Badge
+												variant="outline"
+												className={STATUS_BADGE_CLASS_NAME}
+												style={statusStyle(status)}
+											>
 												<Icon />
-												{option.label}
+												{STATUS_COLOR_CONFIG[status].label}
 											</Badge>
 										</DropdownMenuRadioItem>
 									);

@@ -31,7 +31,8 @@ export type PanelMembersResult =
 
 export const clickUpToken = async () => {
 	const identity = await getClickUpIdentity();
-	if (!identity || !(await getAppSession())) return null;
+	// Not getAppSession(): API routes call this outside a render, where it would look the identity up a second time.
+	if (!identity || !(await appSessionFor(identity))) return null;
 	try {
 		const result = await auth.api.getAccessToken({
 			body: { accountId: identity.account_id },
@@ -117,7 +118,8 @@ export const selectedProject = async (
 export const selectedProjectTaskId = async (userId: string) =>
 	(await selectedProject(userId))?.task_id ?? null;
 
-export const getClickUpIdentity = async () => {
+// React.cache: layout, page and helpers share one lookup per render instead of repeating the DB round trips.
+export const getClickUpIdentity = cache(async () => {
 	const current = await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
 	if (!current) return null;
 	const accounts = await db.execute({
@@ -126,11 +128,11 @@ export const getClickUpIdentity = async () => {
 	});
 	if (accounts.rows.length !== 1) return null;
 	return { user_id: String(accounts.rows[0].accountId), account_id: String(accounts.rows[0].id), refreshed_at: current.session.updatedAt.getTime() };
-};
+});
 
-export const getAppSession = async () => {
-	const identity = await getClickUpIdentity();
-	if (!identity) return null;
+const appSessionFor = async (
+	identity: NonNullable<Awaited<ReturnType<typeof getClickUpIdentity>>>,
+) => {
 	const state = await getAuthorizationState(identity.user_id);
 	return state.path === "/unauthorized" ? null : {
 		...identity,
@@ -140,8 +142,17 @@ export const getAppSession = async () => {
 	};
 };
 
+export const getAppSession = cache(async () => {
+	const identity = await getClickUpIdentity();
+	return identity ? appSessionFor(identity) : null;
+});
+
 export const getAuthorizationState = async (userId: string) => {
-	const access = await getPpicAccess(userId);
+	// Together, not in sequence: each query is a remote round trip (~100 ms) and non-admins need both.
+	const [access, importer] = await Promise.all([
+		getPpicAccess(userId),
+		canImportLby(userId),
+	]);
 	if (hasPpicAdminAccess(access?.role))
 		return {
 			role: access.role,
@@ -155,7 +166,6 @@ export const getAuthorizationState = async (userId: string) => {
 		Array.isArray(access.allowed_status)
 			? access.allowed_status
 			: null;
-	const importer = await canImportLby(userId);
 	if (!importer && (!allowedStatus || access?.role !== "MEMBER"))
 		return {
 			role: "MEMBER" as const,

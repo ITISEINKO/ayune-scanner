@@ -13,11 +13,12 @@ export function SessionRefresh({
 	refreshedAt: number;
 	userId: string | null;
 }) {
-	const pathname = usePathname();
+	// A boolean, not the pathname: depending on the path reopened the realtime connection on every navigation.
+	const onLogin = usePathname() === "/login";
 	const router = useRouter();
 
 	useEffect(() => {
-		if (pathname === "/login") return;
+		if (onLogin) return;
 		let closed = false;
 		let timeout: number;
 		const refresh = async (redirectToState = false) => {
@@ -56,7 +57,7 @@ export function SessionRefresh({
 			channel.unsubscribe("session-updated", onSessionUpdated);
 			realtime.close();
 		};
-	}, [pathname, refreshAfter, refreshedAt, router, userId]);
+	}, [onLogin, refreshAfter, refreshedAt, router, userId]);
 
 	return null;
 }

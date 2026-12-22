@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowRight, RefreshCw, Search } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, LoaderCircle, RefreshCw, Search } from "lucide-react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/pageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +32,14 @@ export const ChooseProjectPage = ({
 			.toLowerCase()
 			.includes(search.trim().toLowerCase()),
 	);
+	// The transition keeps the card busy until the next page is on screen, not just until the request returns.
+	const [navigating, startNavigation] = useTransition();
+	const openingId =
+		selectProject.isPending || navigating ? selectProject.variables : undefined;
 	const chooseProject = (taskId: string) => {
-		if (selectProject.isPending) return;
+		if (openingId) return;
 		selectProject.mutate(taskId, {
-			onSuccess: ({ path }) => router.push(path),
+			onSuccess: ({ path }) => startNavigation(() => router.push(path)),
 			onError: () => toast.error("Project tidak dapat dipilih. Coba lagi."),
 		});
 	};
@@ -101,8 +105,10 @@ export const ChooseProjectPage = ({
 						{visibleProjects.map((project) => (
 							<article
 								key={project.id}
-								className="rounded-[1.35rem] border border-broder/40 bg-card text-card-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+								className={`rounded-[1.35rem] border border-broder/40 bg-card text-card-foreground transition-opacity focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:opacity-70 ${openingId && openingId !== project.id ? "pointer-events-none opacity-50" : ""}`}
 								role={selectable ? "button" : undefined}
+								aria-busy={openingId === project.id || undefined}
+								aria-disabled={Boolean(openingId) || undefined}
 								tabIndex={selectable ? 0 : undefined}
 								onClick={
 									selectable ? () => chooseProject(project.id) : undefined
@@ -129,12 +135,23 @@ export const ChooseProjectPage = ({
 									</h3>
 									{selectable && (
 										<div className="mt-7 flex items-center justify-between">
-											<p className="text-sm font-bold">Pilih project ini</p>
+											<p className="text-sm font-bold" role={openingId === project.id ? "status" : undefined}>
+												{openingId === project.id
+													? "Membuka project…"
+													: "Pilih project ini"}
+											</p>
 											<span
 												aria-hidden="true"
 												className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"
 											>
-												<ArrowRight aria-hidden="true" />
+												{openingId === project.id ? (
+													<LoaderCircle
+														aria-hidden="true"
+														className="motion-safe:animate-spin"
+													/>
+												) : (
+													<ArrowRight aria-hidden="true" />
+												)}
 											</span>
 										</div>
 									)}

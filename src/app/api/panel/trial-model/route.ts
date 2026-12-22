@@ -31,6 +31,17 @@ export async function GET(request: Request) {
 		)
 	)
 		return new Response(null, { status: 404 });
+	const etag = `"${createHash("sha256")
+		.update(JSON.stringify([id, revision, room, texture, 3]))
+		.digest("hex")}"`;
+	const headers = {
+		"Cache-Control": "private, no-cache",
+		ETag: etag,
+		"X-Content-Type-Options": "nosniff",
+	};
+	// Only a 200 for this exact URL hands out the ETag, so a match proves the item exists: answer before loading the snapshot.
+	if (request.headers.get("if-none-match") === etag)
+		return new Response(null, { status: 304, headers });
 	const key = `${id}:${revision}`;
 	if (cached?.key !== key) {
 		const entry = { key, snapshot: readTrialModel(id, revision) };
@@ -41,25 +52,13 @@ export async function GET(request: Request) {
 	}
 	const snapshot = await cached.snapshot;
 	if (!snapshot) return new Response(null, { status: 404 });
-	const etag = `"${createHash("sha256")
-		.update(JSON.stringify([id, revision, room, texture, 3]))
-		.digest("hex")}"`;
-	const headers = {
-		"Cache-Control": "private, no-cache",
-		ETag: etag,
-		"X-Content-Type-Options": "nosniff",
-	};
 	if (room) {
 		const item = snapshot.rooms.find((entry) => entry.id === room);
-		if (item && request.headers.get("if-none-match") === etag)
-			return new Response(null, { status: 304, headers });
 		return item
 			? Response.json(roomGeometry(item), { headers })
 			: new Response(null, { status: 404 });
 	}
 	const item = snapshot.textures.find((entry) => entry.id === texture);
-	if (item && request.headers.get("if-none-match") === etag)
-		return new Response(null, { status: 304, headers });
 	return item
 		? new Response(new Uint8Array(Buffer.from(item.image, "base64")), {
 				headers: { ...headers, "Content-Type": item.mime },

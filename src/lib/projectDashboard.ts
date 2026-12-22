@@ -439,9 +439,18 @@ export const getProjectDashboard = async (
 	project: SelectedProject,
 	refresh = false,
 ) => {
-	const archived = await getAdminProjectSnapshot(
-		completedSnapshotKey(token, project.task_id),
-	);
+	const sourceToken = process.env.CLICKUP_TOKEN;
+	const scopeKey = sourceToken
+		? createHash("sha256")
+				.update(JSON.stringify([sourceToken, panelListId(), project.task_id]))
+				.digest("hex")
+		: null;
+	// One remote round trip instead of three in a row: these reads do not depend on each other.
+	const [archived, saved, savedStatuses] = await Promise.all([
+		getAdminProjectSnapshot(completedSnapshotKey(token, project.task_id)),
+		scopeKey && !refresh ? getAdminProjectSnapshot(scopeKey) : null,
+		getPpicProjectStatuses(project.task_id),
+	]);
 	if (archived?.project.status === "complete" && archived.completion) {
 		const current = await getPanelProject(token, project.task_id);
 		if (current.status?.status?.toLowerCase() === "complete") {
@@ -458,13 +467,9 @@ export const getProjectDashboard = async (
 		}
 		refresh = true;
 	}
-	const sourceToken = process.env.CLICKUP_TOKEN;
-	if (!sourceToken) throw new Error("DASHBOARD_TOKEN_MISSING");
+	if (!sourceToken || !scopeKey) throw new Error("DASHBOARD_TOKEN_MISSING");
 
-	const scopeKey = createHash("sha256")
-		.update(JSON.stringify([sourceToken, panelListId(), project.task_id]))
-		.digest("hex");
-	let dashboard = refresh ? null : await getAdminProjectSnapshot(scopeKey);
+	let dashboard = refresh ? null : saved;
 	if (!dashboard) {
 		const refreshId = randomUUID();
 		if (!(await claimAdminProjectRefresh(scopeKey, refreshId)))
@@ -488,7 +493,11 @@ export const getProjectDashboard = async (
 		return getCompletedProjectDashboard(token, project);
 	const updated = applyProjectStatusChanges(
 		dashboard,
-		(await getPpicProjectStatuses(project.task_id)).filter(
+		// A rebuild takes seconds and seeds statuses itself, so the early read is only valid for a saved snapshot.
+		(dashboard === saved
+			? savedStatuses
+			: await getPpicProjectStatuses(project.task_id)
+		).filter(
 			(change) => change.updatedAt >= dashboard.statusUpdatedAt,
 		),
 	);
