@@ -26,6 +26,8 @@ export type TrialPublicModel = {
 	versions: { revision: string; number: number; importedAt: string; panelCount?: number; groupCount?: number }[];
 };
 export const TRIAL_MODEL_PAGE_SIZE = 20;
+// Part of the /api/panel/trial-model URL: browsers keep those responses for a year, so bump this when their shape changes.
+export const TRIAL_MODEL_FORMAT = "3";
 export type TrialPanelMatch = {
 	modelId: string;
 	name: string;

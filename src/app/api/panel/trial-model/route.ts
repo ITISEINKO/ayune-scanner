@@ -4,6 +4,7 @@ import {
 	readTrialModel,
 	roomGeometry,
 } from "@/lib/trialPublicModels";
+import { TRIAL_MODEL_FORMAT } from "@/types/publicModel";
 
 export const runtime = "nodejs";
 
@@ -32,10 +33,15 @@ export async function GET(request: Request) {
 	)
 		return new Response(null, { status: 404 });
 	const etag = `"${createHash("sha256")
-		.update(JSON.stringify([id, revision, room, texture, 3]))
+		.update(JSON.stringify([id, revision, room, texture, TRIAL_MODEL_FORMAT]))
 		.digest("hex")}"`;
 	const headers = {
-		"Cache-Control": "private, no-cache",
+		// The URL carries the content hash and format version, and the page decides which revision is requested.
+		// A client built for another format (mid-deploy) must not pin this body under its URL.
+		"Cache-Control":
+			params.get("v") === TRIAL_MODEL_FORMAT
+				? "private, max-age=31536000, immutable"
+				: "no-store",
 		ETag: etag,
 		"X-Content-Type-Options": "nosniff",
 	};

@@ -1,4 +1,4 @@
-import type { PublicRoomGeometry } from "@/types/publicModel";
+import { TRIAL_MODEL_FORMAT, type PublicRoomGeometry } from "@/types/publicModel";
 export async function createPanelViewer(
 	target: HTMLDivElement,
 	parts: PublicRoomGeometry,
@@ -244,7 +244,7 @@ export async function createPanelViewer(
 		(id) =>
 			new Promise<void>((resolve) => {
 				const texture = new THREE.TextureLoader().load(
-					`${locationViewer ? "/api/panel/trial-model" : "/api/admin/trial-3d-import"}?${new URLSearchParams({ id: modelId, revision: trialRevision, texture: id })}`,
+					`${locationViewer ? "/api/panel/trial-model" : "/api/admin/trial-3d-import"}?${new URLSearchParams({ id: modelId, revision: trialRevision, texture: id, v: TRIAL_MODEL_FORMAT })}`,
 					(loaded) => {
 						if (!disposed) {
 							loaded.colorSpace = THREE.SRGBColorSpace;

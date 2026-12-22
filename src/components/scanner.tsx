@@ -160,7 +160,8 @@ export function Scanner({
 						<DropdownMenuTrigger
 							render={
 								<Button
-									variant="outline"
+									// outline's bg-background would paint over the status tint
+									variant={selectedStatus ? "ghost" : "outline"}
 									aria-label="Choose scan status"
 									className={`h-11 min-w-0 flex-1 justify-start border-0 font-semibold ${selectedStatus ? STATUS_BADGE_CLASS_NAME : "bg-background"}`}
 									style={selectedStatus && statusStyle(selectedStatus)}

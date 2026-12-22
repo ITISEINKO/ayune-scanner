@@ -39,13 +39,18 @@ const CariLokasi = async ({
 		if (model) {
 			const selected = models.find((item) => item.id === model);
 			if (!selected?.activeRevision) notFound();
-			const rooms = await readTrialRooms(selected.id, selected.activeRevision);
-			selectedModel = {
-				id: selected.id,
-				name: selected.name,
-				revision: selected.activeRevision,
-				rooms: rooms.map(({ id, name }) => ({ id, name })),
-			};
+			try {
+				selectedModel = {
+					id: selected.id,
+					name: selected.name,
+					revision: selected.activeRevision,
+					rooms: await readTrialRooms(selected.id, selected.activeRevision),
+				};
+			} catch (error) {
+				if (!(error instanceof Error) || error.message !== "REVISION_NOT_FOUND")
+					throw error;
+				errorMessage = `Data model "${selected.name}" tidak ditemukan. Hubungi drafter untuk mengimpor ulang model ini.`;
+			}
 		}
 	}
 	if (serialNumber) {
@@ -65,14 +70,8 @@ const CariLokasi = async ({
 						const rooms = revision
 							? await readTrialRooms(match.modelId, revision)
 							: null;
-						const room = rooms?.find(
-							(item) =>
-								item.id === match.roomId &&
-								item.matches.some(
-									(panel) =>
-										panel.id === match.panelId && panel.serial === serialNumber,
-								),
-						);
+						// The search row was written from this snapshot in the same import batch, so it already places the panel in this room.
+						const room = rooms?.find((item) => item.id === match.roomId);
 						if (!revision || !room)
 							throw new Error("ACTIVE_MODEL_CHANGED_OR_INVALID");
 						return { ...match, revision, roomName: room.name };

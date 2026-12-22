@@ -228,17 +228,19 @@ export async function readTrialModel(id: string, revision: string) {
 
 // The revision is the snapshot's content hash, so the room index never goes stale.
 // Pages use this instead of loading the whole snapshot (geometry + textures) for room names.
+// Names only: with every room's panel list the entry could pass the 2 MB data-cache limit and never be stored.
 export const readTrialRooms = unstable_cache(
 	async (id: string, revision: string) => {
 		const snapshot = await readTrialModel(id, revision);
 		// Thrown, not returned: a cached null would outlive a later import of this revision.
 		if (!snapshot) throw new Error("REVISION_NOT_FOUND");
-		return snapshot.rooms.map(({ id, name, matches }) => ({ id, name, matches }));
+		return snapshot.rooms.map(({ id, name }) => ({ id, name }));
 	},
-	["trial-model-rooms"],
+	["trial-model-room-names"],
 	{ revalidate: false },
 );
 
+// Changing what this returns? Bump TRIAL_MODEL_FORMAT in src/types/publicModel.ts: browsers cache the result for a year.
 export function roomGeometry(room: {
 	data: string;
 	matches?: { id: string; serial: string }[];

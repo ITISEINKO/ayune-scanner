@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { PublicRoomGeometry } from "@/types/publicModel";
+import { TRIAL_MODEL_FORMAT, type PublicRoomGeometry } from "@/types/publicModel";
 export function useRoomModel(
 	id: string,
 	room: string,
@@ -16,7 +16,7 @@ export function useRoomModel(
 		setParts(null);
 		setStatus({ kind: "loading" });
 		fetch(
-			`${locationViewer ? "/api/panel/trial-model" : "/api/admin/trial-3d-import"}?${new URLSearchParams({ id, revision: trialRevision, room })}`,
+			`${locationViewer ? "/api/panel/trial-model" : "/api/admin/trial-3d-import"}?${new URLSearchParams({ id, revision: trialRevision, room, v: TRIAL_MODEL_FORMAT })}`,
 			{ signal: abort.signal },
 		)
 			.then((response) => {

@@ -106,16 +106,18 @@ export const SearchPanelLocationPage = ({
 		: location
 			? `${location.projectName}${panel ? ` · ${panel.roomName}` : ""}`
 			: "Lokasi panel";
+	// An error with nothing selected (a model whose data is missing) still gets the detail layout, so the message sits under the back button.
+	const detail = Boolean(serialNumber || selectedModel || errorMessage);
 
 	return (
 		<main
 			className={
-				serialNumber || selectedModel
+				detail
 					? `relative mx-auto flex h-dvh max-w-lg flex-col overflow-hidden bg-neutral-50 md:max-w-none dark:bg-background ${hasNavigation ? "pb-(--bottom-navigation-height)" : ""}`
 					: "mx-auto min-h-dvh max-w-lg bg-background pb-28"
 			}
 		>
-			{serialNumber || selectedModel ? (
+			{detail ? (
 				<header className="absolute inset-x-3 top-3 z-20 flex min-w-0 items-center gap-2">
 					<Link
 						href="/cari-lokasi"
