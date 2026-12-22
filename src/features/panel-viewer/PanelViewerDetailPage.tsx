@@ -13,6 +13,7 @@ import {
 	Check,
 	TriangleAlert,
 	Layers2,
+	Ruler,
 	X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -220,16 +221,24 @@ export function PanelViewerDetailPage({
 		hasDoors,
 		hasDrawers,
 	} = useRoomModel(id, room, trialRevision, locationViewer);
+	const selectedPart = parts?.find((part) => part.id === selectedId);
 	const [doorsOpen, setDoorsOpen] = useState(false);
 	const [hideDoors, setHideDoors] = useState(false);
 	const [xray, setXray] = useState(false);
 	const [numbers, setNumbers] = useState(false);
 	const [doubleFace, setDoubleFace] = useState(false);
+	const [dimensions, setDimensions] = useState(false);
 	const [explode, setExplode] = useState(0);
 	const container = useRef<HTMLDivElement>(null);
 	const viewer = useRef<Awaited<ReturnType<typeof createPanelViewer>> | null>(
 		null,
 	);
+	// viewer.current is set before status turns ready, which re-renders this.
+	const selectedSize =
+		selectedPart?.size ??
+		(selectedId && status.kind === "ready"
+			? viewer.current?.measure(selectedId)
+			: null);
 	const onReadyRef = useRef(onReady);
 	const latest = useRef({
 		room,
@@ -243,6 +252,7 @@ export function PanelViewerDetailPage({
 		xray,
 		numbers,
 		doubleFace,
+		dimensions,
 		explode,
 		multiSelectMode,
 	});
@@ -258,6 +268,7 @@ export function PanelViewerDetailPage({
 		xray,
 		numbers,
 		doubleFace,
+		dimensions,
 		explode,
 		multiSelectMode,
 	};
@@ -385,8 +396,8 @@ export function PanelViewerDetailPage({
 		viewer.current?.setDoorsOpen(doorsOpen);
 	}, [doorsOpen]);
 	useEffect(() => {
-		viewer.current?.apply({ hideDoors, xray, numbers, explode, doubleFace });
-	}, [hideDoors, xray, numbers, explode, doubleFace]);
+		viewer.current?.apply({ hideDoors, xray, numbers, explode, doubleFace, dimensions });
+	}, [hideDoors, xray, numbers, explode, doubleFace, dimensions]);
 
 	return (
 		<section className="absolute inset-0" aria-label="Viewer model 3D">
@@ -482,7 +493,7 @@ export function PanelViewerDetailPage({
 				</div>
 			)}
 			<div
-				className="absolute right-3 top-1/2 flex max-h-[60%] -translate-y-1/2 flex-col gap-1 overflow-y-auto rounded-xl border bg-card/95 p-1.5 shadow-sm sm:right-5"
+				className="absolute right-3 top-20 flex max-h-[calc(55%-5.5rem)] flex-col sm:top-1/2 sm:max-h-[60%] sm:-translate-y-1/2 gap-1 overflow-y-auto rounded-xl border bg-card/95 p-1.5 shadow-sm sm:right-5"
 				role="toolbar"
 				aria-label="Kontrol model"
 			>
@@ -517,6 +528,12 @@ export function PanelViewerDetailPage({
 						toggle: setDoubleFace,
 						label: "Tandai panel HPL double",
 						Icon: Layers2,
+					},
+					{
+						active: dimensions,
+						toggle: setDimensions,
+						label: "Tampilkan ukuran",
+						Icon: Ruler,
 					},
 				].map(({ active, toggle, label, Icon, disabled }) => (
 					<Button
@@ -639,14 +656,13 @@ export function PanelViewerDetailPage({
 								? `Panel ${pickedPanel?.room === room ? pickedPanel.number : initialNumber}`
 								: "Panel dipilih"}
 						</strong>
-						{parts?.find((part) => part.id === selectedId)?.doubleFace ===
-							true && (
+						{selectedPart?.doubleFace === true && (
 							<span className="shrink-0 rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">
 								HPL double
 							</span>
 						)}
 						<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-							{parts?.find((part) => part.id === selectedId)?.serial ||
+							{selectedPart?.serial ||
 								selectedHpl?.serial ||
 								(pickedPanel?.room === room && pickedPanel.id !== selectedPanel
 									? ""
@@ -669,6 +685,11 @@ export function PanelViewerDetailPage({
 							</Button>
 						)}
 					</div>
+				)}
+				{canSelectPanels && selectedSize && (
+					<p className="mb-1 text-xs text-muted-foreground">
+						Ukuran {selectedSize.join(" × ")} mm
+					</p>
 				)}
 				<div className="flex items-center gap-3">
 					<span className="text-sm font-semibold">Explode</span>

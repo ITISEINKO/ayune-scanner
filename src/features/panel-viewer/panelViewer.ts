@@ -15,7 +15,7 @@ export async function createPanelViewer(
 	let disposed = false,
 		doorProgress = 0,
 		frame = 0;
-	let settings = { hideDoors: false, xray: false, numbers: false, explode: 0, doubleFace: false };
+	let settings = { hideDoors: false, xray: false, numbers: false, explode: 0, doubleFace: false, dimensions: false };
 	const box = new THREE.Box3();
 	for (const part of parts)
 		for (let i = 0; i < part.position.length; i += 3)
@@ -50,6 +50,7 @@ export async function createPanelViewer(
 		depthTest: false,
 	});
 	const doubleFaceMaterial = new THREE.MeshLambertMaterial({ color: 0x0755cf, side: THREE.DoubleSide });
+	const dimensionMaterial = new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false });
 	const secondFaceMaterial = new THREE.MeshLambertMaterial({ color: 0xe3d900, side: THREE.DoubleSide });
 	scene.add(new THREE.AmbientLight(0xffffff, 1.7));
 	const geometries: InstanceType<typeof THREE.BufferGeometry>[] = [];
@@ -157,6 +158,7 @@ export async function createPanelViewer(
 			mesh,
 			material,
 			selectedOutline,
+			edges,
 			pivot: pivot.sub(center),
 			middle: middle.sub(center),
 			axis,
@@ -307,14 +309,136 @@ export async function createPanelViewer(
 		}
 		renderer.render(scene, camera);
 	};
-	const scaleLabels = () =>
-		sprites.forEach((sprite) =>
-			sprite.scale.setScalar(
-				extent *
-					(window.innerWidth < 640 ? 0.02 : 0.035) *
-					Math.max(1, camera.position.distanceTo(controls.target) / extent),
-			),
+	const scaleLabels = () => {
+		const scale =
+			extent *
+			(window.innerWidth < 640 ? 0.02 : 0.035) *
+			Math.max(1, camera.position.distanceTo(controls.target) / extent);
+		sprites.forEach((sprite) => sprite.scale.setScalar(scale));
+		// Fixed 18px-high labels at any zoom: unattenuated sprites are sized relative to the viewport height.
+		const height = (18 / (target.clientHeight || 1)) * 2 * Math.tan((camera.fov * Math.PI) / 360);
+		dimensionSprites.forEach((sprite) =>
+			sprite.scale.set(height * sprite.userData.aspect, height, 1),
 		);
+	};
+	const dimensionGroups: InstanceType<typeof THREE.Group>[] = [];
+	const dimensionSprites: InstanceType<typeof THREE.Sprite>[] = [];
+	let dimensionKey = "";
+	const clearDimensions = () => {
+		for (const group of dimensionGroups.splice(0)) {
+			group.removeFromParent();
+			(group.children[0] as InstanceType<typeof THREE.LineSegments>).geometry.dispose();
+		}
+		for (const sprite of dimensionSprites.splice(0)) {
+			sprite.material.map?.dispose();
+			sprite.material.dispose();
+		}
+	};
+	// Draws one measured line per axis from a box corner, labelled with its length in model units (mm).
+	const addDimensions = (
+		parent: InstanceType<typeof THREE.Object3D>,
+		origin: InstanceType<typeof THREE.Vector3>,
+		axes: InstanceType<typeof THREE.Vector3>[],
+	) => {
+		const group = new THREE.Group();
+		const points: InstanceType<typeof THREE.Vector3>[] = [];
+		const lines = new THREE.LineSegments(new THREE.BufferGeometry(), dimensionMaterial);
+		lines.renderOrder = 3;
+		group.add(lines);
+		for (const axis of axes) {
+			const length = Math.round(axis.length() * 10) / 10;
+			if (!length) continue;
+			points.push(origin, origin.clone().add(axis));
+			const canvas = document.createElement("canvas");
+			const context = canvas.getContext("2d");
+			if (!context) continue;
+			context.font = "bold 44px sans-serif";
+			canvas.width = Math.ceil(context.measureText(String(length)).width) + 24;
+			canvas.height = 64;
+			context.fillStyle = "#ffffff";
+			context.fillRect(0, 0, canvas.width, 64);
+			context.fillStyle = "#b91c1c";
+			context.font = "bold 44px sans-serif";
+			context.textAlign = "center";
+			context.textBaseline = "middle";
+			context.fillText(String(length), canvas.width / 2, 34);
+			const texture = new THREE.CanvasTexture(canvas);
+			texture.colorSpace = THREE.SRGBColorSpace;
+			const sprite = new THREE.Sprite(
+				new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, sizeAttenuation: false }),
+			);
+			sprite.userData.aspect = canvas.width / 64;
+			sprite.position.copy(origin).addScaledVector(axis, 0.5);
+			sprite.renderOrder = 4;
+			group.add(sprite);
+			dimensionSprites.push(sprite);
+		}
+		lines.geometry.setFromPoints(points);
+		parent.add(group);
+		dimensionGroups.push(group);
+	};
+	// Panel box in the panel's own orientation: thickness = normal of the largest face, length = longest outline edge on that face.
+	const panelBox = (panel: (typeof panels)[number]) => {
+		const position = panel.mesh.geometry.getAttribute("position");
+		const index = panel.mesh.geometry.index;
+		const outline = panel.edges.getAttribute("position");
+		const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+		const normal = new THREE.Vector3(), length = new THREE.Vector3();
+		let best = 0;
+		for (let i = 0; index && i + 2 < index.count; i += 3) {
+			a.fromBufferAttribute(position, index.getX(i));
+			b.fromBufferAttribute(position, index.getX(i + 1)).sub(a);
+			c.fromBufferAttribute(position, index.getX(i + 2)).sub(a);
+			const area = b.cross(c).lengthSq();
+			if (area > best) { best = area; normal.copy(b); }
+		}
+		if (!best) return null;
+		normal.normalize();
+		best = 0;
+		for (let i = 0; i + 1 < outline.count; i += 2) {
+			a.fromBufferAttribute(outline, i);
+			b.fromBufferAttribute(outline, i + 1).sub(a);
+			const size = b.lengthSq();
+			if (size > best && Math.abs(b.dot(normal)) < Math.sqrt(size) * 0.1) { best = size; length.copy(b); }
+		}
+		if (!best) return null;
+		length.addScaledVector(normal, -length.dot(normal)).normalize();
+		const axes = [length, normal.clone().cross(length), normal];
+		const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+		for (let i = 0; i < position.count; i++) {
+			a.fromBufferAttribute(position, i);
+			axes.forEach((axis, k) => {
+				const value = a.dot(axis);
+				min[k] = Math.min(min[k], value);
+				max[k] = Math.max(max[k], value);
+			});
+		}
+		const origin = new THREE.Vector3();
+		axes.forEach((axis, k) => origin.addScaledVector(axis, min[k]));
+		return { origin, axes: axes.map((axis, k) => axis.clone().multiplyScalar(max[k] - min[k])) };
+	};
+	const refreshDimensions = () => {
+		const selected = settings.dimensions
+			? panels.filter((panel) => panel.selectedOutline.visible && panel.group.visible)
+			: [];
+		const key = `${settings.dimensions}:${settings.explode > 0}:${selected.map((panel) => panels.indexOf(panel))}`;
+		if (key === dimensionKey) return;
+		dimensionKey = key;
+		clearDimensions();
+		if (!settings.dimensions) return;
+		for (const panel of selected) {
+			const box = panelBox(panel);
+			if (box) addDimensions(panel.group, box.origin, box.axes);
+		}
+		// Overall size is only true while the model is not exploded.
+		if (!selected.length && !settings.explode)
+			addDimensions(scene, box.min.clone().sub(center), [
+				new THREE.Vector3(size.x, 0, 0),
+				new THREE.Vector3(0, size.y, 0),
+				new THREE.Vector3(0, 0, size.z),
+			]);
+		scaleLabels();
+	};
 	controls.addEventListener("change", () => {
 		scaleLabels();
 		renderer.render(scene, camera);
@@ -349,6 +473,8 @@ export async function createPanelViewer(
 		materials.forEach((material) => material.dispose());
 		doubleFaceMaterial.dispose();
 		secondFaceMaterial.dispose();
+		clearDimensions();
+		dimensionMaterial.dispose();
 		textures.forEach((texture) => texture.dispose());
 		hingeMaterial.dispose();
 		outlineMaterial.dispose();
@@ -361,6 +487,7 @@ export async function createPanelViewer(
 		apply(next: typeof settings) {
 			settings = next;
 			update();
+			refreshDimensions();
 			render();
 		},
 		resetView() {
@@ -369,10 +496,17 @@ export async function createPanelViewer(
 			controls.update();
 			render();
 		},
+		// Length, width, thickness measured from the mesh, for models imported before sizes were stored.
+		measure(id: string) {
+			const panel = panels.find((item) => item.part.id === id);
+			return (panel && panelBox(panel)?.axes.map((axis) => Math.round(axis.length() * 10) / 10)) || null;
+		},
 		setHidden(ids: string[]) {
 			hiddenPanelIds.clear();
 			ids.forEach((id) => hiddenPanelIds.add(id));
 			update();
+			refreshDimensions();
+			render();
 		},
 		setSelected(ids: string[] = [], pinnedId?: string) {
 			const selectedIds = new Set(ids);
@@ -384,6 +518,8 @@ export async function createPanelViewer(
 				panel.selectedOutline.material = selectedOutlineMaterial;
 			}
 			update();
+			refreshDimensions();
+			render();
 		},
 		setDoorsOpen(open: boolean) {
 			cancelAnimationFrame(frame);

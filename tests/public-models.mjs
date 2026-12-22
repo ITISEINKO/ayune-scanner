@@ -19,6 +19,8 @@ faceModel.value.docs[0].models[0].quaternion = [0,0,0,1];
 faceModel.value.docs[0].models[0].scale = [1,-1,1];
 assert.deepEqual(JSON.parse(gunzipSync(prepare(faceModel, '123')[0].data))[0].hplFrontNormal, [0,1,0]);
 assert.deepEqual(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123' }])[0].matches, [{ id: 'door', serial: '000123', number: '4' }]);
+assert.deepEqual(JSON.parse(gunzipSync(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123', endLength: 1681, endWidth: 1151, endThickness: 19 }])[0].data))[0].size, [1681, 1151, 19]);
+assert.equal(JSON.parse(gunzipSync(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123', endLength: 1681, endWidth: null, endThickness: 19 }])[0].data))[0].size, undefined);
 assert.throws(() => prepare(model, '123', [{ orderId: 'other', splitId: 'door', laberNumber: '000123' }]), /Invalid panel mapping/);
 assert.throws(() => prepare(model, '123', [{ orderId: '123', splitId: 'missing', laberNumber: '000123' }]), /MISSING_RENDER_MAPPING:1/);
 assert.throws(() => prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123' }, { orderId: '123', splitId: 'other', laberNumber: '000123' }]), /DUPLICATE_SERIAL_MAPPING/);

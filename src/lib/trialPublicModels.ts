@@ -25,17 +25,37 @@ export function ensureTrialSchema() {
 		}));
 }
 
-export async function listTrialModels(includeStats = false) {
+const TRIAL_MODEL_NAME_FILTER = "instr(lower(name), lower(?)) > 0";
+
+export async function countTrialModels(search: string) {
 	await ensureTrialSchema();
-	const result =
-		await db.execute(`SELECT m.id, m.name, m.active_revision, r.revision, r.version_number, r.imported_at${
+	const result = await db.execute({
+		sql: `SELECT count(*) AS total FROM ppic_trial_model WHERE ${TRIAL_MODEL_NAME_FILTER}`,
+		args: [search],
+	});
+	return Number(result.rows[0].total);
+}
+
+export async function listTrialModels(
+	includeStats = false,
+	page?: { search: string; limit: number; offset: number },
+) {
+	await ensureTrialSchema();
+	const result = await db.execute({
+		sql: `SELECT m.id, m.name, m.active_revision, r.revision, r.version_number, r.imported_at${
 			includeStats
 				? `,
 		(SELECT count(*) FROM ppic_trial_panel_search p WHERE p.model_id = r.model_id AND p.revision = r.revision) AS panel_count,
 		(SELECT count(DISTINCT p.room_id) FROM ppic_trial_panel_search p WHERE p.model_id = r.model_id AND p.revision = r.revision) AS group_count`
 				: ""
 		}
-		FROM ppic_trial_model m LEFT JOIN ppic_trial_revision r ON r.model_id = m.id ORDER BY m.name, r.version_number DESC`);
+		FROM ${
+			page
+				? `(SELECT * FROM ppic_trial_model WHERE ${TRIAL_MODEL_NAME_FILTER} ORDER BY name, id LIMIT ? OFFSET ?)`
+				: "ppic_trial_model"
+		} m LEFT JOIN ppic_trial_revision r ON r.model_id = m.id ORDER BY m.name, m.id, r.version_number DESC`,
+		args: page ? [page.search, page.limit, page.offset] : [],
+	});
 	const models = new Map<string, TrialPublicModel>();
 	for (const row of result.rows) {
 		const id = String(row.id);

@@ -8,6 +8,7 @@ export type PublicRoomGeometry = {
 	color?: number | null;
 	doubleFace?: boolean;
 	hplFrontNormal?: number[];
+	size?: number[];
 	number: string;
 	doorOpenType: "left" | "right" | "up" | "bottom" | null;
 	doorMotion?: { pivot: number[]; axis: number[] } | null;
@@ -24,6 +25,7 @@ export type TrialPublicModel = {
 	activeRevision: string | null;
 	versions: { revision: string; number: number; importedAt: string; panelCount?: number; groupCount?: number }[];
 };
+export const TRIAL_MODEL_PAGE_SIZE = 20;
 export type TrialPanelMatch = {
 	modelId: string;
 	name: string;

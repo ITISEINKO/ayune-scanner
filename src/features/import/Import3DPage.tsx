@@ -40,7 +40,10 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PanelViewerDetailPage } from "@/features/panel-viewer/PanelViewerDetailPage";
-import type { TrialPublicModel } from "@/types/publicModel";
+import {
+	TRIAL_MODEL_PAGE_SIZE,
+	type TrialPublicModel,
+} from "@/types/publicModel";
 import {
 	STATUS_BADGE_CLASS_NAME,
 	STATUS_COLOR_CONFIG,
@@ -92,23 +95,55 @@ export function Import3DPage({
 	const [hplSyncedAt, setHplSyncedAt] = useState<Record<string, string | null>>(
 		{},
 	);
+	const [total, setTotal] = useState(0);
+	const [loadingMore, setLoadingMore] = useState(false);
+	const loadRequest = useRef(0);
 	const importController = useRef<AbortController | null>(null);
 	const urlInput = useRef<HTMLInputElement>(null);
 	useEffect(() => () => importController.current?.abort(), []);
-	async function load() {
-		const response = await fetch("/api/admin/trial-3d-import", {
-			cache: "no-store",
-		});
+	async function load(
+		offset = 0,
+		query = search,
+		limit = TRIAL_MODEL_PAGE_SIZE,
+	) {
+		const request = ++loadRequest.current;
+		const response = await fetch(
+			`/api/admin/trial-3d-import?${new URLSearchParams({ offset: String(offset), limit: String(limit), search: query.trim() })}`,
+			{ cache: "no-store" },
+		);
 		if (!response.ok) throw new Error("Daftar model tidak dapat dimuat.");
-		const data = (await response.json()).models as TrialPublicModel[];
-		setModels(data);
-		return data;
+		const data = (await response.json()) as {
+			models: TrialPublicModel[];
+			total: number;
+		};
+		// A newer search or reload already replaced this request.
+		if (request !== loadRequest.current) return data.models;
+		setTotal(data.total);
+		setModels((current) =>
+			offset
+				? [
+						...current,
+						...data.models.filter(
+							(model) => !current.some((item) => item.id === model.id),
+						),
+					]
+				: data.models,
+		);
+		return data.models;
 	}
+	// Keeps the models already loaded on screen after activate/deactivate.
+	const reload = () =>
+		load(0, search, Math.min(100, Math.max(models.length, TRIAL_MODEL_PAGE_SIZE)));
 	useEffect(() => {
-		load()
-			.catch((error) => setMessage(error.message))
-			.finally(() => setLoading(false));
-	}, []);
+		const timer = setTimeout(
+			() =>
+				load(0, search)
+					.catch((error) => setMessage(error.message))
+					.finally(() => setLoading(false)),
+			search ? 300 : 0,
+		);
+		return () => clearTimeout(timer);
+	}, [search]);
 	async function submit(event: FormEvent) {
 		event.preventDefault();
 		if (busy) return;
@@ -135,6 +170,7 @@ export function Import3DPage({
 						ok?: boolean;
 						error?: string;
 						id?: string;
+						name?: string;
 						revision?: string;
 						created?: boolean;
 				  }
@@ -175,7 +211,10 @@ export function Import3DPage({
 				);
 			setUrl("");
 			try {
-				const updated = await load();
+				// The list is paged, so search for the imported model to show it.
+				const name = result.name ?? search;
+				setSearch(name);
+				const updated = await load(0, name);
 				const model = updated.find((item) => item.id === result.id);
 				const version = model?.versions.find(
 					(item) => item.revision === result.revision,
@@ -247,7 +286,7 @@ export function Import3DPage({
 			if (!response.ok) throw new Error(result.error);
 			setPreview(null);
 			toast.success("Versi model berhasil diaktifkan.");
-			await load().catch(() =>
+			await reload().catch(() =>
 				setMessage(
 					"Versi berhasil diaktifkan, tetapi daftar gagal dimuat. Muat ulang halaman.",
 				),
@@ -339,7 +378,7 @@ export function Import3DPage({
 			setMessage(
 				"Model 3D dinonaktifkan. Data dan riwayat tetap tersimpan; gunakan viewer old bila diperlukan.",
 			);
-			await load();
+			await reload();
 		} catch (error) {
 			setMessage(
 				error instanceof Error ? error.message : "Gagal menonaktifkan model.",
@@ -348,9 +387,6 @@ export function Import3DPage({
 			setBusy(false);
 		}
 	}
-	const filtered = models.filter((model) =>
-		model.name.toLowerCase().includes(search.trim().toLowerCase()),
-	);
 	return (
 		<main className={`mx-auto min-h-dvh max-w-lg bg-background pb-28 ${workspace === "Admin" ? "lg:max-w-6xl" : ""}`}>
 			<PageHeader
@@ -493,7 +529,7 @@ export function Import3DPage({
 					<div className="flex items-center justify-between">
 						<h2 className="font-bold">Model tersimpan</h2>
 						<span className="text-xs text-muted-foreground">
-							{filtered.length} model
+							{total} model
 						</span>
 					</div>
 					<div className="relative">
@@ -515,8 +551,8 @@ export function Import3DPage({
 						<p role="status" className="text-sm text-muted-foreground">
 							Memuat model...
 						</p>
-					) : filtered.length ? (
-						filtered.map((model) => {
+					) : models.length ? (
+						models.map((model) => {
 							const latest = model.versions[0];
 							if (!latest) return null;
 							const candidate = latest.revision !== model.activeRevision;
@@ -813,6 +849,22 @@ export function Import3DPage({
 						<p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
 							Tidak ada model yang ditemukan.
 						</p>
+					)}
+					{!loading && models.length < total && (
+						<Button
+							type="button"
+							variant="outline"
+							className="rounded-full"
+							disabled={loadingMore}
+							onClick={() => {
+								setLoadingMore(true);
+								load(models.length)
+									.catch((error) => setMessage(error.message))
+									.finally(() => setLoadingMore(false));
+							}}
+						>
+							{loadingMore ? "Memuat..." : "Muat lagi"}
+						</Button>
 					)}
 				</section>
 			</div>

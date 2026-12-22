@@ -4,8 +4,10 @@ import { canImportLby } from "@/lib/db";
 import { clickUpToken, getAppSession } from "@/lib/session";
 import { parseShareLink } from "../../../../../scripts/import-lby-project.cjs";
 import { fetchPublicModel } from "../../../../../scripts/fetchPublicModel.mjs";
+import { TRIAL_MODEL_PAGE_SIZE } from "@/types/publicModel";
 import {
 	activateTrialModel,
+	countTrialModels,
 	listTrialModels,
 	readTrialModel,
 	roomGeometry,
@@ -105,8 +107,24 @@ export async function GET(request: Request) {
 			rooms: snapshot.rooms.map(({ id, name }) => ({ id, name })),
 		});
 	}
+	const offset = Number(params.get("offset") ?? 0),
+		limit = Number(params.get("limit") ?? TRIAL_MODEL_PAGE_SIZE),
+		search = (params.get("search") ?? "").trim();
+	if (
+		!Number.isSafeInteger(offset) ||
+		offset < 0 ||
+		!Number.isSafeInteger(limit) ||
+		limit < 1 ||
+		limit > 100 ||
+		search.length > 100
+	)
+		return new Response(null, { status: 400 });
+	const [models, total] = await Promise.all([
+		listTrialModels(true, { search, limit, offset }),
+		countTrialModels(search),
+	]);
 	return NextResponse.json(
-		{ models: await listTrialModels(true) },
+		{ models, total },
 		{ headers: { "Cache-Control": "no-store" } },
 	);
 }
@@ -203,7 +221,12 @@ async function importModel(
 			textures,
 			true,
 		);
-		return NextResponse.json({ ok: true, id: source.orderId, ...result });
+		return NextResponse.json({
+			ok: true,
+			id: source.orderId,
+			name: source.name,
+			...result,
+		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "";
 		if (message === "NO_PANEL_SERIAL")

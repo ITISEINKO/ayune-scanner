@@ -162,7 +162,10 @@ function prepare(model, orderId, panels = []) {
 				else { const rotation = new THREE.Quaternion(); world.decompose(new THREE.Vector3(), rotation, new THREE.Vector3()); direction.applyQuaternion(rotation).normalize(); }
 				hplFrontNormal = direction.toArray();
 			}
-			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(['Y', 'N'].includes(model?.plankMateriel?.doubleFaceFlag) ? { doubleFace: model.plankMateriel.doubleFaceFlag === 'Y' } : {}), ...(hplFrontNormal ? { hplFrontNormal } : {}), ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
+			const record = panelRecords.get(modelId);
+			// Finished size as LBY shows it (规格): length, width, thickness in mm.
+			const size = [record?.endLength, record?.endWidth, record?.endThickness];
+			return { id: modelId, position: g.position, index, uv, texture, color, number: String(model?.roomPlankIdx || ''), doorOpenType, doorMotion: motion && { pivot: motion.pivot, axis: motion.axis }, isDoor: Boolean(doorOpenType || /门板|門板|\bdoor\b|\bpintu\b/i.test(model?.name || '')), hinges, ...(['Y', 'N'].includes(model?.plankMateriel?.doubleFaceFlag) ? { doubleFace: model.plankMateriel.doubleFaceFlag === 'Y' } : {}), ...(hplFrontNormal ? { hplFrontNormal } : {}), ...(size.every((n) => Number.isFinite(n) && n > 0) ? { size } : {}), ...(doorOpenType && unresolvedHinges ? {} : { hingeCount: hingeModels.length }), ...(drawerParts.has(modelId) ? { drawerOffset: drawerParts.get(modelId), drawerRails: drawerRails.get(modelId) || [] } : {}) };
 		});
 		const hardware = (doc.models || []).filter((item) => item.className === 'BasePlankHardwareModel' || item.className === 'BasePlankHardwareHoleModel');
 		const room = { id: doc.houseId, name: String(doc.houseName || doc.houseId), data: gzipSync(JSON.stringify(geometry)), matches, hardware };
