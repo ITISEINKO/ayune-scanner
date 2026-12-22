@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, LoaderCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Scanner } from "@/components/scanner";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/pageHeader";
 import { PanelLocationViewer } from "@/features/panel-location-old/PanelLocationViewer";
@@ -15,6 +15,8 @@ import { PanelViewerDetailPage } from "@/features/panel-viewer/PanelViewerDetail
 import type { PanelLocationView } from "@/types/panelLocation";
 import type { TrialPanelMatch } from "@/types/publicModel";
 import { panelDisplayName } from "@/lib/panelLocation";
+
+const MODEL_PAGE_SIZE = 10;
 
 export const SearchPanelLocationPage = ({
 	serialNumber,
@@ -44,6 +46,41 @@ export const SearchPanelLocationPage = ({
 	const finding = useRef(false);
 	const [searching, startSearch] = useTransition();
 	const [modelSearch, setModelSearch] = useState("");
+	const [shownModels, setShownModels] = useState(MODEL_PAGE_SIZE);
+	const [searchInHeader, setSearchInHeader] = useState(false);
+	const searchAnchor = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!searchAnchor.current) return;
+		// The sticky header covers roughly the top 90px; move the search into it once the list's own input slides under.
+		const observer = new IntersectionObserver(
+			([entry]) =>
+				setSearchInHeader(
+					!entry.isIntersecting && entry.boundingClientRect.top < 100,
+				),
+			{ rootMargin: "-90px 0px 0px 0px" },
+		);
+		observer.observe(searchAnchor.current);
+		return () => observer.disconnect();
+	}, []);
+	const modelSearchInput = (
+		<div className="relative">
+			<Search
+				aria-hidden="true"
+				className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input
+				type="search"
+				aria-label="Cari nama model"
+				placeholder="Cari nama model..."
+				className="min-h-10 rounded-xl border-border bg-card pl-9 text-base shadow-sm"
+				value={modelSearch}
+				onChange={(event) => {
+					setModelSearch(event.target.value);
+					setShownModels(MODEL_PAGE_SIZE);
+				}}
+			/>
+		</div>
+	);
 	const [selectedMatch, setSelectedMatch] = useState(
 		trialMatches.length === 1 ? 0 : -1,
 	);
@@ -102,7 +139,6 @@ export const SearchPanelLocationPage = ({
 			) : (
 				<>
 					<PageHeader
-						eyebrow="Produksi Panel"
 						title="Cari lokasi panel"
 						action={
 							!hasNavigation && (
@@ -122,23 +158,16 @@ export const SearchPanelLocationPage = ({
 						<p className="mt-2 text-sm text-muted-foreground">
 							Scan atau masukkan serial panel untuk melihat lokasinya.
 						</p>
+						<div
+							inert={!searchInHeader}
+							className={`grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none ${searchInHeader ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+						>
+							<div className="min-h-0 overflow-hidden">{modelSearchInput}</div>
+						</div>
 					</PageHeader>
 					<div className="space-y-7 px-4 pt-5">
 						<Scanner onDetected={findPanel} disabled={searching} />
-						<div className="relative">
-							<Search
-								aria-hidden="true"
-								className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-							/>
-							<Input
-								type="search"
-								aria-label="Cari nama model"
-								placeholder="Cari nama model..."
-								className="min-h-10 rounded-xl border-border bg-card pl-9 text-base shadow-sm"
-								value={modelSearch}
-								onChange={(event) => setModelSearch(event.target.value)}
-							/>
-						</div>
+						<div ref={searchAnchor}>{modelSearchInput}</div>
 						<section aria-label="Semua model">
 							<div className="mb-3 flex items-center justify-between">
 								<h2 className="font-bold">Semua model</h2>
@@ -148,7 +177,7 @@ export const SearchPanelLocationPage = ({
 							</div>
 							{visibleModels.length ? (
 							<ul className="grid gap-3">
-								{visibleModels.map((item) => (
+								{visibleModels.slice(0, shownModels).map((item) => (
 									<li key={item.id}>
 										<Link
 											className="block rounded-xl border bg-card p-4 font-semibold hover:bg-muted"
@@ -166,7 +195,17 @@ export const SearchPanelLocationPage = ({
 									: "Belum ada model aktif yang diimpor."}
 							</p>
 						)}
-					</section>
+							{visibleModels.length > shownModels && (
+								<Button
+									type="button"
+									variant="outline"
+									className="mt-3 w-full rounded-full"
+									onClick={() => setShownModels((count) => count + MODEL_PAGE_SIZE)}
+								>
+									Muat lagi
+								</Button>
+							)}
+						</section>
 					</div>
 					{searching && (
 						<p

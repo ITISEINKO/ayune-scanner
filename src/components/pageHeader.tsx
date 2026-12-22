@@ -11,7 +11,7 @@ export function PageHeader({
 	children,
 	centerTitle = false,
 }: {
-	eyebrow: string;
+	eyebrow?: string;
 	title: string;
 	backHref?: string;
 	action?: ReactNode;
@@ -38,7 +38,9 @@ export function PageHeader({
 					</Link>
 				)}
 				<div className={`relative min-w-0 flex-1 ${centerTitle ? "lg:absolute lg:left-1/2 lg:w-[calc(100%-7rem)] lg:-translate-x-1/2 lg:text-center" : ""}`}>
-					<p className="text-[13px] text-muted-foreground">{eyebrow}</p>
+					{eyebrow && (
+						<p className="text-[13px] text-muted-foreground">{eyebrow}</p>
+					)}
 					<h1 className="truncate text-[21px] font-bold tracking-[-0.3px]">
 						{title}
 					</h1>

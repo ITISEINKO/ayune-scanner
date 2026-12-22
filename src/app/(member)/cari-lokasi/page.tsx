@@ -108,7 +108,7 @@ const CariLokasi = async ({
 			location={location}
 			errorMessage={errorMessage}
 			trialMatches={trialMatches}
-			models={models}
+			models={models.map(({ id, name }) => ({ id, name }))}
 			selectedModel={selectedModel}
 			oldSource={source === "old"}
 			hasNavigation={Boolean(session)}
