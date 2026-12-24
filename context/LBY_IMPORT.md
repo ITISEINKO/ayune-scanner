@@ -30,7 +30,7 @@ New imports retain sanitized mesh vertices, faces and visible edges for drawn `g
 
 Curves are sampled within 0.25 source units before world-coordinate rounding to 0.1 units. Unsupported bent types, non-planar/open/disconnected outlines and excessive geometry reject the candidate; they do not replace active data. This is still a location viewer: holes, machining details, hardware and arbitrary template-generated curved solids are not a complete CAD export.
 
-Existing immutable revisions keep their original box geometry. Import the same share link again in `/drafter`, open the new Preview, then activate the reviewed revision through the existing workflow. Revision-pinned links keep showing that pinned revision. Checks: `node tests/lby-geometry.cjs`, `node tests/panel-location.cjs` after building, and the existing Postman import simulation plus `node tests/lby-import.cjs`.
+Existing immutable revisions keep their original box geometry. Import the same share link again in `/drafter`, open the new Preview, then activate the reviewed revision through the existing workflow. Revision-pinned links keep showing that pinned revision. Checks: `node tests/panel-location.cjs` after building, and the existing Postman import simulation plus `node tests/lby-import.cjs`.
 
 ### Hinges (2026-11-07)
 

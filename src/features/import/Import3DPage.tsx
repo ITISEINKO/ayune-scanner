@@ -12,6 +12,7 @@ import Link from "next/link";
 import {
 	Check,
 	Circle,
+	CircleAlert,
 	EllipsisVertical,
 	Info,
 	LoaderCircle,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -89,6 +90,7 @@ export function Import3DPage({
 	const [importStage, setImportStage] = useState<
 		(typeof importSteps)[number]["stage"] | null
 	>(null);
+	const [importError, setImportError] = useState("");
 	const [deactivating, setDeactivating] = useState<TrialPublicModel | null>(
 		null,
 	);
@@ -149,7 +151,10 @@ export function Import3DPage({
 		if (busy) return;
 		setBusy(true);
 		setMessage("");
+		setImportError("");
 		const controller = new AbortController();
+		const timeout = AbortSignal.timeout(290000);
+		let lastStep: (typeof importSteps)[number] | undefined;
 		importController.current = controller;
 		setImportStage("downloading");
 		try {
@@ -160,10 +165,7 @@ export function Import3DPage({
 					Accept: "application/x-ndjson",
 				},
 				body: JSON.stringify({ url }),
-				signal: AbortSignal.any([
-					controller.signal,
-					AbortSignal.timeout(290000),
-				]),
+				signal: AbortSignal.any([controller.signal, timeout]),
 			});
 			let result:
 				| {
@@ -175,10 +177,8 @@ export function Import3DPage({
 						created?: boolean;
 				  }
 				| undefined;
-			if (
-				response.body &&
-				response.headers.get("content-type")?.includes("application/x-ndjson")
-			) {
+			const contentType = response.headers.get("content-type");
+			if (response.body && contentType?.includes("application/x-ndjson")) {
 				const reader = response.body
 					.pipeThrough(new TextDecoderStream())
 					.getReader();
@@ -195,20 +195,25 @@ export function Import3DPage({
 							const step = importSteps.find(
 								(entry) => entry.stage === item.stage,
 							);
-							if (step) setImportStage(step.stage);
-							else result = item;
+							if (step) {
+								lastStep = step;
+								setImportStage(step.stage);
+							} else result = item;
 						}
 						if (done) break;
 					}
 				} finally {
 					reader.releaseLock();
 				}
-			} else result = await response.json();
+			} else if (contentType?.includes("application/json")) {
+				result = await response.json();
+			}
+			if (typeof result?.error === "string" && result.error.trim()) {
+				setImportError(result.error);
+				return;
+			}
 			if (!response.ok || !result?.ok)
-				throw new Error(
-					result?.error ??
-						"Import gagal. Muat ulang untuk memeriksa versi tersimpan.",
-				);
+				throw new Error("Missing import result");
 			setUrl("");
 			try {
 				// The list is paged, so search for the imported model to show it.
@@ -227,16 +232,20 @@ export function Import3DPage({
 					"Model berhasil diimport, tetapi daftar gagal dimuat. Muat ulang halaman.",
 				);
 			}
-		} catch (error) {
-			setMessage(
-				controller.signal.aborted
-					? "Permintaan import dibatalkan. Muat ulang untuk memeriksa apakah versi tersimpan; versi aktif tetap digunakan."
-					: error instanceof Error &&
-						  ["TimeoutError", "AbortError"].includes(error.name)
-						? "Import melewati batas waktu. Muat ulang untuk memeriksa versi tersimpan."
-						: error instanceof Error
-							? error.message
-							: "Import gagal.",
+		} catch {
+			if (controller.signal.aborted) {
+				setMessage("Import dibatalkan. Muat ulang halaman untuk memeriksa apakah versi baru tersimpan.");
+				return;
+			}
+			const reason = timeout.aborted
+				? "Import melewati batas waktu."
+				: "Hasil import belum diterima.";
+			const stepHint = lastStep ? ` Tahap terakhir: ${lastStep.label}.` : "";
+			const retryHint = !lastStep || lastStep.stage === "saving"
+				? "Muat ulang halaman untuk memeriksa daftar versi sebelum mencoba lagi."
+				: "Periksa koneksi internet, lalu coba import kembali.";
+			setImportError(
+				`${reason}${stepHint} ${retryHint}`,
 			);
 		} finally {
 			importController.current = null;
@@ -496,7 +505,10 @@ export function Import3DPage({
 								required
 								maxLength={20000}
 								value={url}
-								onChange={(event) => setUrl(event.target.value)}
+								onChange={(event) => {
+									setUrl(event.target.value);
+									setImportError("");
+								}}
 								disabled={busy}
 								placeholder="https://www.lbyerp.com/#/cadVisitor?..."
 								className="h-11 rounded-xl bg-background"
@@ -505,6 +517,13 @@ export function Import3DPage({
 						<p className="text-xs text-muted-foreground">
 							Model disimpan sebagai kandidat. Periksa preview sebelum aktivasi.
 						</p>
+						{importError && (
+							<Alert variant="destructive">
+								<CircleAlert aria-hidden="true" />
+								<AlertTitle>Import gagal</AlertTitle>
+								<AlertDescription>{importError}</AlertDescription>
+							</Alert>
+						)}
 						<Button
 							type="submit"
 							disabled={busy || !url.trim()}

@@ -520,7 +520,7 @@ export function PanelViewerDetailPage({
 					{
 						active: numbers,
 						toggle: setNumbers,
-						label: "Nomor panel",
+						label: parts?.some((part) => part.minifix?.length) ? "Nomor panel dan Minifix" : "Nomor panel",
 						Icon: Hash,
 					},
 					{

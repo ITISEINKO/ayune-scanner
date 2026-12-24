@@ -18,6 +18,7 @@ export type PublicRoomGeometry = {
 	drawerOffset?: number[];
 	drawerRails?: { position: number[]; index: number[]; matrix: number[] }[];
 	holeMatrices?: number[][];
+	minifix?: [x: number, y: number, z: number, drillX: number, drillY: number, drillZ: number, radius: number][];
 }[];
 export type TrialPublicModel = {
 	id: string;
@@ -27,7 +28,7 @@ export type TrialPublicModel = {
 };
 export const TRIAL_MODEL_PAGE_SIZE = 20;
 // Part of the /api/panel/trial-model URL: browsers keep those responses for a year, so bump this when their shape changes.
-export const TRIAL_MODEL_FORMAT = "3";
+export const TRIAL_MODEL_FORMAT = "6";
 export type TrialPanelMatch = {
 	modelId: string;
 	name: string;

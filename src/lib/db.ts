@@ -442,16 +442,21 @@ export const getPpicScanHistory = async (
 	userId: string,
 	limit?: number,
 	offset = 0,
+	since?: string,
 ): Promise<PpicScanHistory[]> => {
 	const result = await db.execute({
 		sql: `
 			SELECT serial_number, status, task_name, scanned_at
 			FROM ppic_scan_history
-			WHERE clickup_user_id = ?
+			WHERE clickup_user_id = ?${since === undefined ? "" : " AND scanned_at >= ?"}
 			ORDER BY scanned_at DESC, id DESC
 			${limit === undefined ? "" : "LIMIT ? OFFSET ?"}
 		`,
-		args: limit === undefined ? [userId] : [userId, limit, offset],
+		args: [
+			userId,
+			...(since === undefined ? [] : [since]),
+			...(limit === undefined ? [] : [limit, offset]),
+		],
 	});
 
 	return result.rows.map((row) => ({

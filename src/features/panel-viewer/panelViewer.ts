@@ -55,6 +55,12 @@ export async function createPanelViewer(
 	scene.add(new THREE.AmbientLight(0xffffff, 1.7));
 	const geometries: InstanceType<typeof THREE.BufferGeometry>[] = [];
 	const sprites: InstanceType<typeof THREE.Sprite>[] = [];
+	const minifixGeometry = parts.some((part) => part.minifix?.length)
+		? new THREE.CircleGeometry(1, 12)
+		: null;
+	const minifixMaterial = minifixGeometry
+		? new THREE.MeshBasicMaterial({ color: 0x59616b, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+		: null;
 	const panels = parts.map((part) => {
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute(
@@ -125,6 +131,25 @@ export async function createPanelViewer(
 			const mesh = new THREE.Mesh(hingeGeometry, hingeMaterial);
 			group.add(mesh);
 		}
+		let minifixMarkers: InstanceType<typeof THREE.InstancedMesh> | null = null;
+		if (minifixGeometry && minifixMaterial && part.minifix?.length) {
+			// One batch per panel so the markers inherit hide, explode, and animation.
+			const batch = new THREE.InstancedMesh(minifixGeometry, minifixMaterial, part.minifix.length);
+			const marker = new THREE.Object3D();
+			const outward = new THREE.Vector3();
+			const front = new THREE.Vector3(0, 0, 1);
+			part.minifix.forEach(([x, y, z, dx, dy, dz, radius], index) => {
+				outward.set(-dx, -dy, -dz).normalize();
+				marker.position.set(x, y, z).sub(pivot).addScaledVector(outward, 0.35);
+				marker.quaternion.setFromUnitVectors(front, outward);
+				marker.scale.set(radius, radius, 1);
+				marker.updateMatrix();
+				batch.setMatrixAt(index, marker.matrix);
+			});
+			batch.visible = false;
+			group.add(batch);
+			minifixMarkers = batch;
+		}
 		let label: InstanceType<typeof THREE.Sprite> | null = null;
 		if (part.number) {
 			const canvas = document.createElement("canvas");
@@ -166,6 +191,7 @@ export async function createPanelViewer(
 				? new THREE.Vector3().fromArray(part.drawerOffset)
 				: null,
 			label,
+			minifixMarkers,
 		};
 	});
 	const light = new THREE.DirectionalLight(0xffffff, 2);
@@ -306,6 +332,7 @@ export async function createPanelViewer(
 				panel.group.quaternion.setFromAxisAngle(panel.axis, angle);
 			}
 			if (panel.label) panel.label.visible = s.numbers && panel.group.visible;
+			if (panel.minifixMarkers) panel.minifixMarkers.visible = s.numbers;
 		}
 		renderer.render(scene, camera);
 	};
@@ -466,6 +493,9 @@ export async function createPanelViewer(
 		resize.disconnect();
 		controls.dispose();
 		geometries.forEach((geometry) => geometry.dispose());
+		panels.forEach(({ minifixMarkers }) => minifixMarkers?.dispose());
+		minifixGeometry?.dispose();
+		minifixMaterial?.dispose();
 		sprites.forEach((sprite) => {
 			sprite.material.map?.dispose();
 			sprite.material.dispose();

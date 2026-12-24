@@ -58,19 +58,52 @@ const formatScanTime = (scannedAt: string) =>
 		timeZone: JAKARTA_TIME_ZONE,
 	}).format(parseScannedAt(scannedAt));
 
+const buildTodayReport = (entries: PpicScanHistory[]) => {
+	const date = new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "full",
+		timeZone: JAKARTA_TIME_ZONE,
+	}).format(new Date());
+	const counts = new Map<string, number>();
+	for (const { status } of entries) {
+		const label = STATUS_COLOR_CONFIG[status].label;
+		counts.set(label, (counts.get(label) ?? 0) + 1);
+	}
+	return [
+		`*Laporan Scan — ${date}*`,
+		`Total: ${entries.length}`,
+		...[...counts].map(([label, count]) => `• ${label}: ${count}`),
+		"",
+		...[...entries]
+			.reverse()
+			.map(
+				(entry) =>
+					`${formatScanTime(entry.scannedAt)} ${entry.serialNumber} — ${STATUS_COLOR_CONFIG[entry.status].shortLabel}`,
+			),
+	].join("\n");
+};
+
 export const MemberActivityPage = ({
 	history,
 	initialHasMore,
 	activeTab,
+	todayHistory,
 }: {
 	history: PpicScanHistory[];
 	initialHasMore: boolean;
 	activeTab: "summary" | "activity";
+	todayHistory: PpicScanHistory[];
 }) => {
 	const [visibleHistory, setVisibleHistory] = useState(history);
 	const [hasMore, setHasMore] = useState(initialHasMore);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [loadError, setLoadError] = useState(false);
+	const [period, setPeriod] = useState<"today" | "all">("today");
+	const todayStatuses = [
+		...todayHistory.reduce(
+			(counts, { status }) => counts.set(status, (counts.get(status) ?? 0) + 1),
+			new Map<PpicScanHistory["status"], number>(),
+		),
+	];
 	const today = getDateKey(new Date());
 	const yesterday = getDateKey(new Date(Date.now() - 86_400_000));
 	const groups = visibleHistory.reduce<
@@ -106,7 +139,66 @@ export const MemberActivityPage = ({
 					<h2 id="member-overview-title" className="px-4 text-lg font-bold">
 						Overview kamu
 					</h2>
-					<MemberScanOverview />
+					<div
+						className="mt-3 flex gap-2 px-4"
+						role="group"
+						aria-label="Periode ringkasan"
+					>
+						{(["today", "all"] as const).map((value) => (
+							<button
+								key={value}
+								type="button"
+								aria-pressed={period === value}
+								onClick={() => setPeriod(value)}
+								className={`rounded-full border px-4 py-1.5 text-sm ${
+									period === value
+										? "border-foreground bg-foreground font-semibold text-background"
+										: "border-border bg-card text-foreground/70"
+								}`}
+							>
+								{value === "today" ? "Hari ini" : "Keseluruhan"}
+							</button>
+						))}
+					</div>
+					{period === "today" ? (
+						<div className="mx-4 mt-3 space-y-3 rounded-2xl border border-border/30 bg-card p-4">
+							<div className="flex items-start justify-between gap-3">
+								<div>
+									<h3 className="text-xs text-muted-foreground">Scan hari ini</h3>
+									<p className="text-3xl font-bold tabular-nums">{todayHistory.length}</p>
+								</div>
+								{todayHistory.length > 0 && (
+									<a
+										href={`https://wa.me/?text=${encodeURIComponent(buildTodayReport(todayHistory))}`}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white"
+									>
+										Share ke WA
+									</a>
+								)}
+							</div>
+							{todayHistory.length ? (
+								<ul className="space-y-2">
+									{todayStatuses.map(([status, count]) => (
+										<li key={status} className="flex items-center gap-2 text-sm">
+											<span
+												aria-hidden="true"
+												className="size-2 shrink-0 rounded-full"
+												style={{ backgroundColor: STATUS_COLOR_CONFIG[status].color }}
+											/>
+											<span className="flex-1">{STATUS_COLOR_CONFIG[status].label}</span>
+											<strong className="tabular-nums">{count}</strong>
+										</li>
+									))}
+								</ul>
+							) : (
+								<p className="text-sm text-muted-foreground">Belum ada scan hari ini.</p>
+							)}
+						</div>
+					) : (
+						<MemberScanOverview />
+					)}
 				</section>
 			) : (
 				<section
