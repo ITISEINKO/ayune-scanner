@@ -66,11 +66,14 @@ const {
 		assert.equal((await GET()).status, 401);
 		global.profileSession = { user_id: "member", role: "MEMBER" };
 		const callsBefore = global.identityCalls;
-		const response = await GET(
-			new Request(
-				"http://localhost/api/profile/scan-summary?user_id=other&period=month",
-			),
+		const self = (query = "") =>
+			GET(new Request(`http://localhost/api/profile/scan-summary${query}`));
+		assert.equal(
+			(await self("?period=month")).status,
+			400,
+			"the profile only offers 7 and 30 days",
 		);
+		const response = await self("?user_id=other&period=7");
 		assert.equal(response.status, 200);
 		assert.equal(response.headers.get("cache-control"), "private, no-store");
 		assert.equal(
@@ -132,7 +135,7 @@ const {
 		global.profileSession = null;
 		global.profileActor = "member";
 		assert.equal(
-			(await GET()).status,
+			(await self()).status,
 			200,
 			"token identity fallback remains available",
 		);
@@ -166,7 +169,7 @@ const {
 		);
 		global.profileSession = { user_id: "member", role: "MEMBER" };
 		await db.execute("DROP TABLE ppic_scan_history");
-		assert.equal((await GET()).status, 502);
+		assert.equal((await self()).status, 502);
 		console.log(
 			"Profile scan summary passed: self isolation, fresh member role, token fallback, lifetime/weekly totals, empty history and database errors.",
 		);
