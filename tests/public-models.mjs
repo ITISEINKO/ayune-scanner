@@ -11,13 +11,17 @@ for (const [flag, expected] of [['Y', true], ['N', false], ['?', undefined]]) {
 	assert.equal(JSON.parse(gunzipSync(prepare(candidate, '123')[0].data))[0].doubleFace, expected);
 }
 const faceModel = structuredClone(model);
-Object.assign(faceModel.value.docs[0].models[0], { plankType: '02', position: [0,0,0], quaternion: [0,0,0,1], scale: [1,1,1] });
+Object.assign(faceModel.value.docs[0].models[0], { plankType: '02', plankComposeKind: '00', position: [0,0,0], quaternion: [0,0,0,1], scale: [1,1,1] });
 assert.deepEqual(JSON.parse(gunzipSync(prepare(faceModel, '123')[0].data))[0].hplFrontNormal, [0,-1,0]);
 faceModel.value.docs[0].models[0].quaternion = [0,0,Math.SQRT1_2,Math.SQRT1_2];
 assert.ok(Math.abs(JSON.parse(gunzipSync(prepare(faceModel, '123')[0].data))[0].hplFrontNormal[0] - 1) < 1e-9);
 faceModel.value.docs[0].models[0].quaternion = [0,0,0,1];
 faceModel.value.docs[0].models[0].scale = [1,-1,1];
 assert.deepEqual(JSON.parse(gunzipSync(prepare(faceModel, '123')[0].data))[0].hplFrontNormal, [0,1,0]);
+for (const [kind, expected] of [['01', [0,-1,0]], ['99', []], [undefined, []]]) {
+	faceModel.value.docs[0].models[0].plankComposeKind = kind;
+	assert.deepEqual(JSON.parse(gunzipSync(prepare(faceModel, '123')[0].data))[0].hplFrontNormal, expected, `compose kind ${kind}`);
+}
 assert.deepEqual(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123' }])[0].matches, [{ id: 'door', serial: '000123', number: '4' }]);
 assert.deepEqual(JSON.parse(gunzipSync(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123', endLength: 1681, endWidth: 1151, endThickness: 19 }])[0].data))[0].size, [1681, 1151, 19]);
 assert.equal(JSON.parse(gunzipSync(prepare(model, '123', [{ orderId: '123', splitId: 'door', laberNumber: '000123', endLength: 1681, endWidth: null, endThickness: 19 }])[0].data))[0].size, undefined);

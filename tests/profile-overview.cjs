@@ -24,6 +24,14 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		statements("drizzle/0006_absurd_redwing.sql").slice(0, 6),
 		"write",
 	);
+	const createHistory = () =>
+		db.execute(
+			"CREATE TABLE ppic_scan_history (id INTEGER PRIMARY KEY, clickup_user_id TEXT, serial_number TEXT, status TEXT, task_name TEXT, scanned_at TEXT, project_task_id TEXT, component_task_id TEXT)",
+		);
+	await createHistory();
+	await db.execute(
+		"INSERT INTO ppic_scan_history (clickup_user_id, serial_number, status, task_name, scanned_at) VALUES ('local-member', '000123', 'TERPASANG_DIGUNAKAN', 'Panel 1', datetime('now')), ('local-member', '000122', 'TERPASANG_DIGUNAKAN', 'Panel 2', datetime('now', '-2 days'))",
+	);
 	const now = Date.now();
 	await db.execute({
 		sql: 'INSERT INTO "user" (id,name,email,"emailVerified",role,active,allowed_status,can_import_lby,"createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?,?,?)',
@@ -108,7 +116,7 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 			if (url.origin !== baseURL) return route.abort();
 			if (url.pathname === "/api/profile/scan-summary") {
 				requests++;
-				assert.equal(url.search, "");
+				assert.equal(url.search, "?period=7");
 				assert.equal(route.request().method(), "GET");
 				await summaryGate;
 				if (mode === "error")
@@ -230,6 +238,21 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 			name: "Overview kamu",
 			exact: true,
 		});
+		const allTime = overview.getByRole("button", { name: "Keseluruhan" });
+		// Retried: a tap before hydration is lost.
+		const openAllTime = () =>
+			expect(async () => {
+				await allTime.click();
+				await expect(allTime).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+			}).toPass({ timeout: 15000 });
+		const todayCard = overview
+			.getByRole("heading", { name: "Scan hari ini" })
+			.locator("..");
+		await expect(todayCard).toContainText("1");
+		await expect(overview.getByRole("listitem")).toHaveCount(1);
+		await expect(overview.getByRole("link")).toHaveCount(0);
+		assert.equal(requests, 0, "today's card does not load the full summary");
+		await openAllTime();
 		await expect(
 			overview.getByRole("status", { name: "Memuat ringkasan scan" }),
 		).toBeVisible();
@@ -284,7 +307,7 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		await expect(overview.locator('[aria-label$="scan"]')).toHaveCount(7);
 		await expect(
 			overview.locator('[aria-label="Periode ringkasan"]'),
-		).toHaveCount(0);
+		).toHaveCount(1);
 		assert.ok(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth <= innerWidth,
@@ -302,12 +325,14 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		).toHaveText("1.2k");
 		mode = "single";
 		await page.reload();
+		await openAllTime();
 		await expect(statusSummary.getByRole("listitem")).toHaveCount(1);
 		await expect(statusSummary.getByRole("listitem")).toContainText(
 			"1.248 · 100%",
 		);
 		mode = "mixed";
 		await page.reload();
+		await openAllTime();
 		await expect(statusSummary.getByRole("listitem")).toHaveCount(5);
 		for (const status of [
 			"BARANG_DITERIMA",
@@ -340,6 +365,7 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		});
 		mode = "old-only";
 		await page.reload();
+		await openAllTime();
 		await expect(
 			overview.getByText("Belum ada scan dalam 7 hari terakhir.", {
 				exact: true,
@@ -354,6 +380,7 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		).toHaveCount(0);
 		mode = "empty";
 		await page.reload();
+		await openAllTime();
 		await expect(
 			overview.getByText("Belum ada riwayat scan.", { exact: true }),
 		).toBeVisible();
@@ -367,12 +394,26 @@ const { STATUS_COLOR_CONFIG } = require("../src/lib/colorStatusConfig.ts");
 		assert.doesNotMatch(await statusSummary.innerText(), /NaN|Infinity/);
 		mode = "error";
 		await page.reload();
+		await openAllTime();
 		await expect(overview.getByRole("alert")).toBeVisible({ timeout: 15000 });
 		mode = "normal";
 		await overview.getByRole("button", { name: "Coba lagi" }).click();
 		await expect(
 			overview.getByLabel("Total scan 1.248 sepanjang waktu"),
 		).toHaveText("1.2k");
+		await db.execute("DROP TABLE ppic_scan_history");
+		await page.reload();
+		await expect(overview.getByRole("alert")).toContainText("Gagal memuat scan hari ini.");
+		await openAllTime();
+		await expect(
+			overview.getByLabel("Total scan 1.248 sepanjang waktu"),
+		).toHaveText("1.2k");
+		await overview.getByRole("button", { name: "Hari ini" }).click();
+		await createHistory();
+		await overview.getByRole("button", { name: "Coba lagi" }).click();
+		await expect(
+			overview.getByText("Belum ada scan hari ini.", { exact: true }),
+		).toBeVisible();
 		await page.goto(`${baseURL}/profile`);
 		const account = page.getByRole("region", { name: "Account details" });
 		await db.execute("UPDATE user SET active = 0 WHERE id = 'u'");

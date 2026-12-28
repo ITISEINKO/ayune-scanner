@@ -11,7 +11,6 @@ import {
 	requireSuperAdmin,
 } from "@/lib/session";
 import { updatePpicComponentStatus } from "@/lib/db";
-import { getPanelLocation } from "@/lib/panelLocationSnapshot";
 import { serialNumberOf } from "@/lib/projectSerialCache";
 import type { ClickUpTask } from "@/types/clickup";
 import type { ManualPanelChoice, ManualPanelItem } from "@/types/panelLocation";
@@ -168,31 +167,12 @@ export async function GET(request: Request) {
 		? tasks.find((item) => item.id === selectedTaskId)
 		: tasks[0];
 	if (selectedTaskId && !task) return error(409, "TASK_SELECTION_CHANGED");
-	let location: ManualPanelItem["location"] = null;
-	let locationError: string | undefined;
-	try {
-		location = await getPanelLocation("", serialNumber);
-	} catch (cause) {
-		locationError =
-			cause instanceof Error && cause.message === "LOCATION_AMBIGUOUS"
-				? "LOCATION_AMBIGUOUS"
-				: "LOCATION_UNAVAILABLE";
-	}
-	if (!task && !location)
-		return error(
-			locationError === "LOCATION_AMBIGUOUS" ? 409 : locationError ? 502 : 404,
-			locationError ?? "SERIAL_NUMBER_NOT_FOUND",
-		);
-	const panel = location?.panels.find(
-		(panel) => panel.barcode === serialNumber,
-	);
+	if (!task) return error(404, "SERIAL_NUMBER_NOT_FOUND");
 	return NextResponse.json({
 		ok: true,
 		data: {
 			task_id: task?.id ?? null,
-			nama:
-				task?.name ??
-				(panel?.panelNumber ? `Panel ${panel.panelNumber}` : serialNumber),
+			nama: task.name ?? serialNumber,
 			serial_number: serialNumber,
 			status:
 				task && statusField
@@ -202,7 +182,6 @@ export async function GET(request: Request) {
 								?.value,
 						) ?? "BELUM DIATUR")
 					: null,
-			location,
 			...(choices.length
 				? {
 						project_name: choices.find((item) => item.task_id === task?.id)
@@ -211,7 +190,6 @@ export async function GET(request: Request) {
 							?.project_id,
 					}
 				: {}),
-			...(locationError ? { location_error: locationError } : {}),
 		} satisfies ManualPanelItem,
 	});
 }

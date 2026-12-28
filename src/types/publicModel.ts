@@ -7,6 +7,7 @@ export type PublicRoomGeometry = {
 	texture?: string | null;
 	color?: number | null;
 	doubleFace?: boolean;
+	// Outward direction of HPL side 1; empty when LBY allows either side.
 	hplFrontNormal?: number[];
 	size?: number[];
 	number: string;

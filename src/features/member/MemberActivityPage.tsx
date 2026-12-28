@@ -1,8 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/pageHeader";
@@ -58,30 +59,6 @@ const formatScanTime = (scannedAt: string) =>
 		timeZone: JAKARTA_TIME_ZONE,
 	}).format(parseScannedAt(scannedAt));
 
-const buildTodayReport = (entries: PpicScanHistory[]) => {
-	const date = new Intl.DateTimeFormat("id-ID", {
-		dateStyle: "full",
-		timeZone: JAKARTA_TIME_ZONE,
-	}).format(new Date());
-	const counts = new Map<string, number>();
-	for (const { status } of entries) {
-		const label = STATUS_COLOR_CONFIG[status].label;
-		counts.set(label, (counts.get(label) ?? 0) + 1);
-	}
-	return [
-		`*Laporan Scan — ${date}*`,
-		`Total: ${entries.length}`,
-		...[...counts].map(([label, count]) => `• ${label}: ${count}`),
-		"",
-		...[...entries]
-			.reverse()
-			.map(
-				(entry) =>
-					`${formatScanTime(entry.scannedAt)} ${entry.serialNumber} — ${STATUS_COLOR_CONFIG[entry.status].shortLabel}`,
-			),
-	].join("\n");
-};
-
 export const MemberActivityPage = ({
 	history,
 	initialHasMore,
@@ -91,15 +68,17 @@ export const MemberActivityPage = ({
 	history: PpicScanHistory[];
 	initialHasMore: boolean;
 	activeTab: "summary" | "activity";
-	todayHistory: PpicScanHistory[];
+	todayHistory: PpicScanHistory[] | null;
 }) => {
 	const [visibleHistory, setVisibleHistory] = useState(history);
 	const [hasMore, setHasMore] = useState(initialHasMore);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [loadError, setLoadError] = useState(false);
 	const [period, setPeriod] = useState<"today" | "all">("today");
+	const router = useRouter();
+	const [retrying, startRetry] = useTransition();
 	const todayStatuses = [
-		...todayHistory.reduce(
+		...(todayHistory ?? []).reduce(
 			(counts, { status }) => counts.set(status, (counts.get(status) ?? 0) + 1),
 			new Map<PpicScanHistory["status"], number>(),
 		),
@@ -160,23 +139,24 @@ export const MemberActivityPage = ({
 							</button>
 						))}
 					</div>
-					{period === "today" ? (
+					{period === "today" && !todayHistory ? (
+						<div role="alert" className="mx-4 mt-3 rounded-2xl border p-4 text-sm">
+							<p>Gagal memuat scan hari ini.</p>
+							<Button
+								variant="outline"
+								size="sm"
+								className="mt-3"
+								disabled={retrying}
+								onClick={() => startRetry(() => router.refresh())}
+							>
+								Coba lagi
+							</Button>
+						</div>
+					) : period === "today" && todayHistory ? (
 						<div className="mx-4 mt-3 space-y-3 rounded-2xl border border-border/30 bg-card p-4">
-							<div className="flex items-start justify-between gap-3">
-								<div>
-									<h3 className="text-xs text-muted-foreground">Scan hari ini</h3>
-									<p className="text-3xl font-bold tabular-nums">{todayHistory.length}</p>
-								</div>
-								{todayHistory.length > 0 && (
-									<a
-										href={`https://wa.me/?text=${encodeURIComponent(buildTodayReport(todayHistory))}`}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white"
-									>
-										Share ke WA
-									</a>
-								)}
+							<div>
+								<h3 className="text-xs text-muted-foreground">Scan hari ini</h3>
+								<p className="text-3xl font-bold tabular-nums">{todayHistory.length}</p>
 							</div>
 							{todayHistory.length ? (
 								<ul className="space-y-2">

@@ -385,7 +385,7 @@ export function Import3DPage({
 			if (!response.ok) throw new Error(result.error);
 			setDeactivating(null);
 			setMessage(
-				"Model 3D dinonaktifkan. Data dan riwayat tetap tersimpan; gunakan viewer old bila diperlukan.",
+				"Model 3D dinonaktifkan. Data dan riwayat tetap tersimpan.",
 			);
 			await reload();
 		} catch (error) {
@@ -896,8 +896,8 @@ export function Import3DPage({
 				<DialogContent showCloseButton={!busy}>
 					<DialogTitle className="pr-8">Nonaktifkan model 3D?</DialogTitle>
 					<DialogDescription>
-						{deactivating?.name} tidak lagi muncul dalam pencarian aktif. Viewer
-						old hanya tersedia jika data old ada. Versi yang belum diverifikasi
+						{deactivating?.name} tidak lagi muncul dalam pencarian aktif. Versi yang
+						belum diverifikasi
 						harus diimport ulang sebelum dapat diaktifkan kembali.
 					</DialogDescription>
 					{message && (

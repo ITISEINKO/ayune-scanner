@@ -171,13 +171,6 @@ const ts = require("typescript");
 			).status(),
 			404,
 		);
-		await guestPage.goto(`${base}/cari-lokasi?barcode=15370046376&source=old`);
-		await expect(
-			guestPage.getByText("Viewer old", { exact: true }),
-		).toBeVisible();
-		await expect(
-			guestPage.locator("svg[data-selected-barcode]"),
-		).toHaveAttribute("data-selected-barcode", "15370046376");
 		assert.equal(
 			(
 				await guest.request.get(
@@ -259,14 +252,8 @@ const ts = require("typescript");
 		await expect(page.getByRole("main").getByRole("alert")).toContainText(
 			"Serial tidak ditemukan pada model 3D aktif",
 		);
-		await page.getByRole("link", { name: "Cari di viewer old" }).click();
-		await expect(page.getByText("Viewer old", { exact: true })).toBeVisible();
-		await expect(page.locator("svg[data-selected-barcode]")).toHaveAttribute(
-			"data-selected-barcode",
-			"15370046376",
-		);
 		console.log(
-			"Mobile browser: active serial viewer, locked room, deactivation and explicit old fallback passed",
+			"Mobile browser: active serial viewer, locked room and deactivation passed",
 		);
 	} finally {
 		if (browser) await browser.close();

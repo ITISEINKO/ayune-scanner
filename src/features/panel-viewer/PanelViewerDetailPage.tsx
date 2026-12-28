@@ -27,7 +27,7 @@ import {
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Slider } from "@/components/ui/slider";
-import { PanelLocationLoader } from "@/features/panel-location-old/PanelLocationLoader";
+import { PanelLocationLoader } from "@/features/panel-viewer/PanelLocationLoader";
 import {
 	Select,
 	SelectContent,

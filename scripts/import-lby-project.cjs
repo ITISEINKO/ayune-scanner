@@ -387,7 +387,7 @@ if (require.main === module)
 		);
 		if (command === "activate") {
 			const active = activateProject(key, revision);
-			console.log(`Activated ${active.name}: /panel-location?project=${key}`);
+			console.log(`Activated ${active.name} (${key})`);
 			return;
 		}
 		let link;

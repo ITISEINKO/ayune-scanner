@@ -10,26 +10,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/pageHeader";
-import { PanelLocationViewer } from "@/features/panel-location-old/PanelLocationViewer";
 import { PanelViewerDetailPage } from "@/features/panel-viewer/PanelViewerDetailPage";
-import type { PanelLocationView } from "@/types/panelLocation";
 import type { TrialPanelMatch } from "@/types/publicModel";
-import { panelDisplayName } from "@/lib/panelLocation";
 
 const MODEL_PAGE_SIZE = 10;
 
 export const SearchPanelLocationPage = ({
 	serialNumber,
-	location,
 	errorMessage,
 	trialMatches,
 	models,
 	selectedModel,
-	oldSource,
 	hasNavigation,
 }: {
 	serialNumber: string;
-	location: PanelLocationView | null;
 	errorMessage: string;
 	trialMatches: TrialPanelMatch[];
 	models: { id: string; name: string }[];
@@ -39,7 +33,6 @@ export const SearchPanelLocationPage = ({
 		revision: string;
 		rooms: { id: string; name: string }[];
 	} | null;
-	oldSource: boolean;
 	hasNavigation: boolean;
 }) => {
 	const router = useRouter();
@@ -100,12 +93,7 @@ export const SearchPanelLocationPage = ({
 			router.push(`/cari-lokasi?${new URLSearchParams({ barcode: code })}`),
 		);
 	};
-	const panel = location?.panels.find((item) => item.barcode === serialNumber);
-	const title = trial
-		? `${trial.name} · ${trial.roomName}`
-		: location
-			? `${location.projectName}${panel ? ` · ${panel.roomName}` : ""}`
-			: "Lokasi panel";
+	const title = trial ? `${trial.name} · ${trial.roomName}` : "Lokasi panel";
 	// An error with nothing selected (a model whose data is missing) still gets the detail layout, so the message sits under the back button.
 	const detail = Boolean(serialNumber || selectedModel || errorMessage);
 
@@ -240,14 +228,6 @@ export const SearchPanelLocationPage = ({
 					className="mx-4 mt-20 rounded-xl border bg-card p-5 text-sm"
 				>
 					{errorMessage}
-					{!oldSource && serialNumber && (
-						<Link
-							className="mt-3 block underline"
-							href={`/cari-lokasi?${new URLSearchParams({ barcode: serialNumber, source: "old" })}`}
-						>
-							Cari di viewer old
-						</Link>
-					)}
 				</p>
 			)}
 			{trialMatches.length > 1 && selectedMatch < 0 && (
@@ -280,47 +260,8 @@ export const SearchPanelLocationPage = ({
 						hideRoomSelector
 						locationViewer
 						canvasBehindNavigation={hasNavigation}
-						footer={
-							<section
-								aria-label="Informasi panel"
-								className="flex flex-wrap items-baseline gap-x-3 gap-y-1"
-							>
-								<Link
-									className="inline-flex min-h-9 items-center rounded-full bg-muted px-3 text-xs font-medium"
-									href={`/cari-lokasi?${new URLSearchParams({ barcode: serialNumber, source: "old" })}`}
-								>
-									Viewer old
-								</Link>
-							</section>
-						}
 					/>
 				</div>
-			)}
-			{location && (
-				<>
-					<p
-						role="status"
-						className="absolute left-3 top-16 z-20 rounded-full bg-card px-3 py-1 text-xs"
-					>
-						Viewer old
-					</p>
-					<PanelLocationViewer {...location} immersive />
-					<section
-						aria-label="Informasi panel"
-						className="relative z-10 shrink-0 rounded-t-[1.75rem] border-t border-border/60 bg-card px-5 py-4"
-					>
-						<h2 className="text-lg font-extrabold leading-snug wrap-anywhere">
-							{panelDisplayName(
-								panel?.panelName,
-								panel?.panelNumber ? `Panel ${panel.panelNumber}` : "Panel",
-							)}
-						</h2>
-						<p className="mt-1 text-xs text-muted-foreground">
-							{panel?.panelNumber ? `Panel ${panel.panelNumber} · ` : ""}Serial:{" "}
-							{serialNumber}
-						</p>
-					</section>
-				</>
 			)}
 		</main>
 	);

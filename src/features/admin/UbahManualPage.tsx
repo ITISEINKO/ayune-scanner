@@ -18,8 +18,7 @@ import {
 	DrawerTitle,
 } from "@/components/ui/drawer";
 import { statusBarangScanOptions } from "@/lib/produksiPanel";
-import { PanelLocationViewer } from "@/features/panel-location-old/PanelLocationViewer";
-import { PanelLocationLoader } from "@/features/panel-location-old/PanelLocationLoader";
+import { PanelLocationLoader } from "@/features/panel-viewer/PanelLocationLoader";
 import { PanelViewerDetailPage } from "@/features/panel-viewer/PanelViewerDetailPage";
 import type { ManualPanelChoice, ManualPanelItem } from "@/types/panelLocation";
 import type { TrialPanelMatch } from "@/types/publicModel";
@@ -37,10 +36,6 @@ const messageFor = (error?: string) =>
 		CLICKUP_FIELD_MISSING: "Field Status Barang Scan tidak tersedia.",
 		RATE_LIMITED: "Terlalu banyak permintaan. Coba lagi sebentar.",
 		UNAUTHORIZED: "Sesi login sudah berakhir. Silakan login kembali.",
-		LOCATION_AMBIGUOUS:
-			"Serial ditemukan di beberapa model aktif. Periksa model LBY di profil admin.",
-		LOCATION_UNAVAILABLE:
-			"Lokasi panel belum dapat dimuat. Coba lagi sebentar.",
 	})[error ?? ""] ?? "Data barang tidak dapat diproses.";
 
 export const UbahManualPage = ({
@@ -67,7 +62,6 @@ export const UbahManualPage = ({
 	const [errorMessage, setErrorMessage] = useState("");
 	const models = initialModels;
 	const [modelIndex, setModelIndex] = useState(models.length > 1 ? -1 : 0);
-	const [legacyViewer, setLegacyViewer] = useState(false);
 	const model = models[modelIndex];
 	const findItem = (value: string) => {
 		const code = value.trim();
@@ -155,27 +149,23 @@ export const UbahManualPage = ({
 			setSaving(false);
 		}
 	};
-	const locatedPanel = item?.location?.panels.find(
-		(panel) => panel.barcode === item.serial_number,
-	);
+	const panelLabel = model?.number ? `Panel ${model.number}` : "Panel";
 
 	const statusCard = item ? (
 		<section
 			aria-label="Status barang"
 			className={
-				model && !legacyViewer
+				model
 					? ""
 					: "relative z-10 shrink-0 rounded-t-[1.75rem] border border-b-0 border-border/60 bg-card px-5 pb-5 pt-5 shadow-[0_-6px_24px_-14px_rgb(31_26_20/0.12)]"
 			}
 		>
-			{!(model && !legacyViewer) && (
+			{!model && (
 				<div className="flex items-start justify-between gap-3">
 					<h2 className="min-w-0  text-lg font-extrabold leading-snug">
 						{panelDisplayName(
 							item.nama,
-							locatedPanel?.panelNumber
-								? `Panel ${locatedPanel.panelNumber}`
-								: "Panel",
+							panelLabel,
 						)}
 					</h2>
 					<Badge
@@ -196,42 +186,30 @@ export const UbahManualPage = ({
 					</Badge>
 				</div>
 			)}
-			{!(model && !legacyViewer) && (
+			{!model && (
 				<p className="mt-1 text-xs text-muted-foreground">
-					{locatedPanel?.panelNumber
-						? `Panel ${locatedPanel.panelNumber} · `
-						: ""}{" "}
 					{item.serial_number}
 				</p>
 			)}
 			<div
-				className={model && !legacyViewer ? "mt-2 flex items-center gap-2" : ""}
+				className={model ? "mt-2 flex items-center gap-2" : ""}
 			>
 				<Button
-					size={model && !legacyViewer ? "lg" : "default"}
+					size={model ? "lg" : "default"}
 					className={
-						model && !legacyViewer
+						model
 							? "h-10 rounded-lg px-3 text-xs"
 							: "mt-4 w-full rounded-xl"
 					}
 					disabled={!item.task_id}
 					onClick={() => setEditing(true)}
 				>
-					{model && !legacyViewer ? "Ubah status" : "Ubah status barang"}
+					{model ? "Ubah status" : "Ubah status barang"}
 				</Button>
-				{model && !legacyViewer && item.location && (
-					<button
-						type="button"
-						onClick={() => setLegacyViewer(true)}
-						className="ml-auto min-h-10 px-2 text-xs underline"
-					>
-						Viewer old
-					</button>
-				)}
 				{!item.task_id && (
 					<p
 						className={
-							model && !legacyViewer
+							model
 								? "text-xs text-muted-foreground"
 								: "mt-2 text-xs text-muted-foreground"
 						}
@@ -277,18 +255,10 @@ export const UbahManualPage = ({
 						<ArrowLeft aria-hidden="true" data-icon="inline-start" />
 					</Button>
 					<h1
-						title={
-							item?.location
-								? `${item.location.projectName}${locatedPanel ? ` · ${locatedPanel.roomName}` : ""}`
-								: "Lokasi panel"
-						}
+						title={model?.name ?? "Lokasi panel"}
 						className="min-w-0 flex-1 truncate rounded-full border border-border/50 bg-card/95 px-3 py-3 text-center text-[11px] font-bold shadow-sm"
 					>
-						{model && !legacyViewer
-							? model.name
-							: item?.location
-								? `${item.location.projectName}${locatedPanel ? ` · ${locatedPanel.roomName}` : ""}`
-								: "Lokasi panel"}
+						{model?.name ?? "Lokasi panel"}
 					</h1>
 				</header>
 			) : (
@@ -312,7 +282,7 @@ export const UbahManualPage = ({
 					role="status"
 					className="relative z-10 mt-16 rounded-lg bg-card p-2 text-xs"
 				>
-					Model 3D aktif belum dapat diperiksa. Coba lagi atau pilih viewer old.
+					Model 3D aktif belum dapat diperiksa. Coba lagi sebentar.
 				</p>
 			)}
 			{choices.length > 0 && !selectedTaskId && (
@@ -377,7 +347,7 @@ export const UbahManualPage = ({
 				choices.length === 0 &&
 				!(models.length > 1 && modelIndex < 0) && (
 					<>
-						{model && !legacyViewer ? (
+						{model ? (
 							<div className="relative min-h-0 flex-1">
 								<PanelViewerDetailPage
 									key={`${model.modelId}:${model.revision}:${model.roomId}:${model.panelId}`}
@@ -402,9 +372,7 @@ export const UbahManualPage = ({
 													{item
 														? panelDisplayName(
 																item.nama,
-																locatedPanel?.panelNumber
-																	? `Panel ${locatedPanel.panelNumber}`
-																	: "Panel",
+																panelLabel,
 															)
 														: "Panel"}
 												</span>
@@ -445,25 +413,6 @@ export const UbahManualPage = ({
 									</select>
 								)}
 							</div>
-						) : item?.location && legacyViewer ? (
-							<div className="relative flex min-h-0 flex-1 flex-col">
-								<PanelLocationViewer {...item.location} immersive />
-								<p
-									role="status"
-									className="absolute left-3 top-16 z-20 rounded-full bg-card px-3 py-1 text-xs"
-								>
-									Viewer old
-								</p>
-								{model && (
-									<button
-										type="button"
-										onClick={() => setLegacyViewer(false)}
-										className="absolute bottom-3 left-3 z-10 rounded-lg border bg-card p-2 text-xs"
-									>
-										Viewer 3D
-									</button>
-								)}
-							</div>
 						) : (
 							<div
 								role="status"
@@ -472,26 +421,11 @@ export const UbahManualPage = ({
 								<p>
 									{modelError
 										? "Model 3D aktif belum dapat diperiksa."
-										: item?.location
-											? "Serial tidak ditemukan pada model 3D aktif."
-											: item?.location_error === "LOCATION_AMBIGUOUS"
-												? "Serial ditemukan di beberapa model aktif. Periksa model LBY di profil admin. Status barang tetap dapat diubah."
-												: item?.location_error
-													? "Lokasi panel belum dapat dimuat. Status barang tetap dapat diubah."
-													: "Lokasi panel belum tersedia. Hubungi drafter untuk mengunggah model LBY. Status barang tetap dapat diubah."}
+										: "Serial tidak ditemukan pada model 3D aktif. Status barang tetap dapat diubah."}
 								</p>
-								{item?.location && (
-									<button
-										type="button"
-										className="mt-3 underline"
-										onClick={() => setLegacyViewer(true)}
-									>
-										Buka viewer old
-									</button>
-								)}
 							</div>
 						)}
-						{!(model && !legacyViewer) && statusCard}
+						{!model && statusCard}
 					</>
 				)}
 

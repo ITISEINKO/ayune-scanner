@@ -15,16 +15,19 @@ class Controls {
 const source = ts.transpileModule(readFileSync("src/features/panel-viewer/panelViewer.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const viewerModule = {};
 runInNewContext(source, { exports: viewerModule, require: (name) => name === "three" ? { ...THREE, WebGLRenderer: Renderer } : { OrbitControls: Controls }, window: { devicePixelRatio: 1, innerWidth: 400 }, document: { createElement: () => ({ getContext: () => null }) }, ResizeObserver: class { observe() {} disconnect() {} }, cancelAnimationFrame() {} });
-const part = (id, doubleFace) => ({ id, doubleFace, hplFrontNormal: [0, 0, 1], number: "", position: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 1, 10, 0, 1, 0, 10, 1], index: [0, 1, 2, 3, 5, 4], isDoor: false, doorOpenType: null, hinges: [] });
+const part = (id, doubleFace) => ({ id, doubleFace, hplFrontNormal: [0, 0, 1], number: "", position: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 1, 10, 0, 1, 0, 10, 1], index: [0, 2, 1, 3, 4, 5], isDoor: false, doorOpenType: null, hinges: [] });
 (async () => {
-	const viewer = await viewerModule.createPanelViewer({ appendChild() {} }, [part("double", true), part("single", false), part("unknown", undefined), { ...part("missing-direction", true), hplFrontNormal: undefined }], "model", "revision");
+	const viewer = await viewerModule.createPanelViewer({ appendChild() {} }, [part("double", true), part("single", false), part("unknown", undefined), { ...part("missing-direction", true), hplFrontNormal: undefined }, { ...part("mirrored", true), index: [0, 1, 2, 3, 5, 4] }, { ...part("either", true), hplFrontNormal: [] }], "model", "revision");
 	const groups = scene.children.filter((child) => child.isGroup);
 	const original = groups.map((group) => group.children[0].material);
 	const settings = { hideDoors: false, xray: false, numbers: false, explode: 0, doubleFace: true };
 	viewer.apply(settings);
 	assert.equal(groups[0].children[0].material[1].color.getHex(), 0x0755cf);
 	assert.equal(groups[0].children[0].material[2].color.getHex(), 0xe3d900);
-	assert.deepEqual(groups[0].children[0].geometry.groups.map((group) => group.materialIndex), [1, 2]);
+	assert.deepEqual(groups[0].children[0].geometry.groups.map((group) => group.materialIndex), [2, 1]);
+	assert.deepEqual(groups[4].children[0].geometry.groups.map((group) => group.materialIndex), [2, 1], "inside-out triangles keep side 1 on the same face");
+	assert.deepEqual(groups[5].children[0].geometry.groups.map((group) => group.materialIndex), [3]);
+	assert.equal(groups[5].children[0].material[3].color.getHex(), 0x808080);
 	assert.equal(groups[1].children[0].material, original[1]);
 	assert.equal(groups[2].children[0].material, original[2]);
 	assert.equal(groups[3].children[0].material, original[3]);
