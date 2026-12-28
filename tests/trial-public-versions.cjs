@@ -14,7 +14,7 @@ const ts = require('typescript');
 		const store = module.exports;
 		const { prepare } = await import('../scripts/fetchPublicModel.mjs');
 		const hardware = { id: 'h', className: 'BasePlankHardwareModel', name: 'CASING MINIFIX 15MM', hardwareFuncFlag: 'N' };
-		const hole = { id: 'hole', className: 'BasePlankHardwareHoleModel', plankHardwareModelId: 'h', plankId: 'p', processInfo: { start: [1, 2, 3], dim: 15.5, depth: 13 }, startPos: [1, 2, 3], holeDir: [0, 0, -1], instanceMatrix: Array(16).fill(1) };
+		const hole = { id: 'hole', className: 'BasePlankHardwareHoleModel', plankHardwareModelId: 'h', plankId: 'p', processInfo: { start: [1, 2, 3], dim: 15.5, depth: 13 }, startPos: [1, 2, 3], holeDir: [0, 0, -1], instanceMatrix: [-7.75, 0, 0, 0, 0, 7.75, 0, 0, 0, 0, -13, 0, -3330.5547, -1794.6906, 860, 1] };
 		const imported = prepare({ value: { orderId: '123', docs: [{ houseId: 'room', models: [hardware, hole], renderModels: [] }] } }, '123');
 		const stored = await store.saveTrialModel('999', 'ZZZ Hardware', imported, []);
 		assert.deepEqual(JSON.parse(JSON.stringify((await store.readTrialModel('999', stored.revision)).rooms[0].hardware)), [hardware, hole]);
@@ -24,6 +24,24 @@ const ts = require('typescript');
 		assert.deepEqual(JSON.parse(JSON.stringify(markers[0].holeMatrices)), [hole.instanceMatrix]);
 		assert.equal(markers[1].holeMatrices, undefined);
 		assert.equal(store.roomGeometry({ data: markerRoom.data })[0].holeMatrices, undefined);
+		const companionHole = { ...hole, processInfo: { dim: 8, depth: 28 }, instanceMatrix: [0, 0, 4, 0, 0, 4, 0, 0, -28, 0, 0, 0, -3302.5547, -1794.6906, 850.5, 1] };
+		const partnerHole = { ...hole, plankId: 'other', processInfo: { dim: 10, depth: 11 }, instanceMatrix: [0, 0, -5, 0, 0, 5, 0, 0, 11, 0, 0, 0, -3302.5547, -1794.6906, 850.5, 1] };
+		const cabinet = store.roomGeometry({ ...markerRoom, hardware: [
+			...markerRoom.hardware, companionHole, partnerHole,
+			{ ...hole, plankHardwareModelId: 'unrelated' },
+			{ ...hole, plankId: 'other', instanceMatrix: Array(16).fill(1) },
+		] });
+		assert.deepEqual(JSON.parse(JSON.stringify(cabinet[0].minifix)), [
+			[-3330.5547, -1794.6906, 860, 0, 0, -13, 7.75],
+			[-3302.5547, -1794.6906, 850.5, -28, 0, 0, 4],
+		]);
+		assert.deepEqual(JSON.parse(JSON.stringify(cabinet[1].minifix)), [[-3302.5547, -1794.6906, 850.5, 11, 0, 0, 5]]);
+		const fiordiniHole = { ...hole, processInfo: { dim: 15, depth: 13 }, instanceMatrix: [-7.5, 0, 0, 0, 0, 7.5, 0, 0, 0, 0, -13, 0, -3330.5547, -1794.6906, 860, 1] };
+		const fiordini = store.roomGeometry({ ...markerRoom, hardware: [{ ...hardware, name: 'MINIFIX fixture' }, fiordiniHole] });
+		assert.deepEqual(JSON.parse(JSON.stringify(fiordini[0].minifix)), [[-3330.5547, -1794.6906, 860, 0, 0, -13, 7.5]]);
+		const namedHole = store.roomGeometry({ ...markerRoom, hardware: [{ ...partnerHole, name: 'CASING MINIFIX 15MM孔', processInfo: undefined }] });
+		assert.deepEqual(JSON.parse(JSON.stringify(namedHole[1].minifix)), [[-3302.5547, -1794.6906, 850.5, 11, 0, 0, 5]]);
+		assert.equal(store.roomGeometry({ data: markerRoom.data })[0].minifix, undefined);
 		const rooms = [{ id: 'r', name: 'Room', data: gzipSync('[{"id":"p"}]'), matches: [{ id: 'p', serial: '001', number: '1' }] }];
 		const textures = [{ id: '1', mime: 'image/png', image: Buffer.from('first') }];
 		const one = await store.saveTrialModel('123', 'Model', rooms, textures, true);

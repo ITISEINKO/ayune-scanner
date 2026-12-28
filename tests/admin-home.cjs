@@ -718,18 +718,27 @@ async function main() {
 			fullPage: true,
 		});
 		await page.getByRole("button", { name: /Budi Contoh/ }).click();
-		await expect(page.getByRole("dialog")).toContainText("Budi Contoh");
+		const memberDialog = page.getByRole("dialog");
+		await expect(memberDialog).toContainText("Budi Contoh");
 		await expect(
-			page
-				.getByRole("dialog")
-				.getByRole("button", { name: "7 hari", exact: true }),
+			memberDialog
+				.getByRole("heading", { name: "Total scan hari ini", exact: true })
+				.locator("..")
+				.getByText("7", { exact: true }),
 		).toBeVisible();
-		await expect(
-			page.getByRole("dialog").getByText("Gagal memuat ringkasan scan."),
-		).toHaveCount(0);
-		await expect(
-			page.getByRole("dialog").getByText("37", { exact: true }).first(),
-		).toBeVisible();
+		const memberDays = memberDialog
+			.getByRole("region", { name: "Scan per hari" })
+			.locator('[aria-label$=" scan"]');
+		await expect(memberDays).toHaveCount(7);
+		assert.equal(
+			(await memberDays.evaluateAll((days) =>
+				days.map((day) => Number(day.getAttribute("aria-label").match(/: (\d+) scan$/)[1])),
+			)).reduce((sum, count) => sum + count, 0),
+			37,
+			"the member chart covers the last seven days",
+		);
+		await expect(memberDialog.getByRole("listitem")).toHaveCount(4);
+		await expect(memberDialog.getByRole("alert")).toHaveCount(0);
 		await page.getByRole("button", { name: "Tutup", exact: true }).click();
 		for (const width of [320, 1440]) {
 			await page.setViewportSize({ width, height: 1000 });

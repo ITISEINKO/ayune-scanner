@@ -52,9 +52,16 @@ export async function createPanelViewer(
 	const doubleFaceMaterial = new THREE.MeshLambertMaterial({ color: 0x0755cf, side: THREE.DoubleSide });
 	const dimensionMaterial = new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false });
 	const secondFaceMaterial = new THREE.MeshLambertMaterial({ color: 0xe3d900, side: THREE.DoubleSide });
+	const eitherFaceMaterial = new THREE.MeshLambertMaterial({ color: 0x808080, side: THREE.DoubleSide });
 	scene.add(new THREE.AmbientLight(0xffffff, 1.7));
 	const geometries: InstanceType<typeof THREE.BufferGeometry>[] = [];
 	const sprites: InstanceType<typeof THREE.Sprite>[] = [];
+	const minifixGeometry = parts.some((part) => part.minifix?.length)
+		? new THREE.CircleGeometry(1, 12)
+		: null;
+	const minifixMaterial = minifixGeometry
+		? new THREE.MeshBasicMaterial({ color: 0x59616b, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+		: null;
 	const panels = parts.map((part) => {
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute(
@@ -65,14 +72,20 @@ export async function createPanelViewer(
 		if (part.doubleFace && part.hplFrontNormal?.length === 3 && part.hplFrontNormal.every(Number.isFinite)) {
 			const front = new THREE.Vector3().fromArray(part.hplFrontNormal).normalize();
 			const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+			const origin = new THREE.Vector3().fromArray(part.position, part.index[0] * 3);
+			const dots: number[] = [];
+			let volume = 0;
 			for (let i = 0; i + 2 < part.index.length; i += 3) {
 				a.fromArray(part.position, part.index[i] * 3);
 				b.fromArray(part.position, part.index[i + 1] * 3);
 				c.fromArray(part.position, part.index[i + 2] * 3);
-				const dot = b.sub(a).cross(c.sub(a)).normalize().dot(front);
-				geometry.addGroup(i, 3, dot > 0.95 ? 1 : dot < -0.95 ? 2 : 0);
+				const normal = b.sub(a).cross(c.sub(a));
+				volume += a.sub(origin).dot(normal);
+				dots.push(normal.normalize().dot(front));
 			}
-		}
+			// Mirrored LBY panels have inside-out triangles (negative volume), so their normals point inward.
+			dots.forEach((dot, i) => geometry.addGroup(i * 3, 3, (volume < 0 ? -dot : dot) > 0.95 ? 1 : 2));
+		} else if (part.doubleFace && part.hplFrontNormal?.length === 0) geometry.addGroup(0, part.index.length, 3);
 		if (part.uv?.length === (part.position.length / 3) * 2)
 			geometry.setAttribute("uv", new THREE.Float32BufferAttribute(part.uv, 2));
 		geometry.computeVertexNormals();
@@ -125,6 +138,25 @@ export async function createPanelViewer(
 			const mesh = new THREE.Mesh(hingeGeometry, hingeMaterial);
 			group.add(mesh);
 		}
+		let minifixMarkers: InstanceType<typeof THREE.InstancedMesh> | null = null;
+		if (minifixGeometry && minifixMaterial && part.minifix?.length) {
+			// One batch per panel so the markers inherit hide, explode, and animation.
+			const batch = new THREE.InstancedMesh(minifixGeometry, minifixMaterial, part.minifix.length);
+			const marker = new THREE.Object3D();
+			const outward = new THREE.Vector3();
+			const front = new THREE.Vector3(0, 0, 1);
+			part.minifix.forEach(([x, y, z, dx, dy, dz, radius], index) => {
+				outward.set(-dx, -dy, -dz).normalize();
+				marker.position.set(x, y, z).sub(pivot).addScaledVector(outward, 0.35);
+				marker.quaternion.setFromUnitVectors(front, outward);
+				marker.scale.set(radius, radius, 1);
+				marker.updateMatrix();
+				batch.setMatrixAt(index, marker.matrix);
+			});
+			batch.visible = false;
+			group.add(batch);
+			minifixMarkers = batch;
+		}
 		let label: InstanceType<typeof THREE.Sprite> | null = null;
 		if (part.number) {
 			const canvas = document.createElement("canvas");
@@ -166,6 +198,7 @@ export async function createPanelViewer(
 				? new THREE.Vector3().fromArray(part.drawerOffset)
 				: null,
 			label,
+			minifixMarkers,
 		};
 	});
 	const light = new THREE.DirectionalLight(0xffffff, 2);
@@ -270,7 +303,7 @@ export async function createPanelViewer(
 		renderer.domElement.dataset.doorProgress = String(
 			Math.round(doorProgress * 100),
 		);
-		for (const material of [...materials.values(), doubleFaceMaterial, secondFaceMaterial]) {
+		for (const material of [...materials.values(), doubleFaceMaterial, secondFaceMaterial, eitherFaceMaterial]) {
 			const transparent = s.xray;
 			if (material.transparent !== transparent) {
 				material.transparent = transparent;
@@ -288,7 +321,7 @@ export async function createPanelViewer(
 		hingeMaterial.depthWrite = !fadeHardware;
 		for (const panel of panels) {
 			const highlight = s.doubleFace && panel.part.doubleFace === true && panel.mesh.geometry.groups.length > 0;
-			panel.mesh.material = highlight ? [panel.material, doubleFaceMaterial, secondFaceMaterial] : panel.material;
+			panel.mesh.material = highlight ? [panel.material, doubleFaceMaterial, secondFaceMaterial, eitherFaceMaterial] : panel.material;
 			panel.group.visible =
 				!(s.hideDoors && panel.part.isDoor) &&
 				!(panel.part.id && hiddenPanelIds.has(panel.part.id));
@@ -306,6 +339,7 @@ export async function createPanelViewer(
 				panel.group.quaternion.setFromAxisAngle(panel.axis, angle);
 			}
 			if (panel.label) panel.label.visible = s.numbers && panel.group.visible;
+			if (panel.minifixMarkers) panel.minifixMarkers.visible = s.numbers;
 		}
 		renderer.render(scene, camera);
 	};
@@ -466,6 +500,9 @@ export async function createPanelViewer(
 		resize.disconnect();
 		controls.dispose();
 		geometries.forEach((geometry) => geometry.dispose());
+		panels.forEach(({ minifixMarkers }) => minifixMarkers?.dispose());
+		minifixGeometry?.dispose();
+		minifixMaterial?.dispose();
 		sprites.forEach((sprite) => {
 			sprite.material.map?.dispose();
 			sprite.material.dispose();
@@ -473,6 +510,7 @@ export async function createPanelViewer(
 		materials.forEach((material) => material.dispose());
 		doubleFaceMaterial.dispose();
 		secondFaceMaterial.dispose();
+		eitherFaceMaterial.dispose();
 		clearDimensions();
 		dimensionMaterial.dispose();
 		textures.forEach((texture) => texture.dispose());

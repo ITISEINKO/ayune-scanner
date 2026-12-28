@@ -256,6 +256,16 @@ export function roomGeometry(room: {
 		const part = byId.get(match.id);
 		if (part && match.serial) part.serial = match.serial;
 	}
+	const minifixIds = new Set(
+		room.hardware?.flatMap((hardware) =>
+			hardware.className === "BasePlankHardwareModel" &&
+			typeof hardware.id === "string" &&
+			(hardware.code === "SHY001" ||
+				(typeof hardware.name === "string" && /minifix/i.test(hardware.name)))
+				? [hardware.id]
+				: [],
+		),
+	);
 	for (const hole of room.hardware ?? []) {
 		const matrix = hole.instanceMatrix;
 		const part =
@@ -269,6 +279,22 @@ export function roomGeometry(room: {
 		)
 			continue;
 		(part.holeMatrices ??= []).push(matrix);
+		const hardwareId = hole.plankHardwareModelId;
+		const isMinifix =
+			(typeof hardwareId === "string" && minifixIds.has(hardwareId)) ||
+			(typeof hole.name === "string" && /minifix/i.test(hole.name));
+		if (!isMinifix) continue;
+		// The world matrix encodes the radius in its X column and the drill direction in Z.
+		const radius = Math.hypot(matrix[0], matrix[1], matrix[2]);
+		const depth = Math.hypot(matrix[8], matrix[9], matrix[10]);
+		if (
+			matrix[3] !== 0 || matrix[7] !== 0 || matrix[11] !== 0 || matrix[15] !== 1 ||
+			!Number.isFinite(radius) || radius === 0 || !Number.isFinite(depth) || depth === 0
+		)
+			continue;
+		(part.minifix ??= []).push([
+			matrix[12], matrix[13], matrix[14], matrix[8], matrix[9], matrix[10], radius,
+		]);
 	}
 	return parts;
 }

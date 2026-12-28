@@ -131,7 +131,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
 	if (!(await allowed()))
-		return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+		return importAccessDenied();
 	if (!request.headers.get("accept")?.includes("application/x-ndjson"))
 		return importModel(request, () => {}, request.signal);
 	const cancellation = new AbortController();
@@ -166,11 +166,23 @@ export async function POST(request: Request) {
 	});
 }
 
+function importAccessDenied() {
+	return NextResponse.json(
+		{
+			error:
+				"Akses import tidak tersedia. Masuk kembali dan hubungi admin jika akses import masih ditolak.",
+		},
+		{ status: 403 },
+	);
+}
+
 async function importModel(
 	request: Request,
 	progress: (stage: string) => void,
 	signal: AbortSignal,
 ) {
+	let stage = "link";
+	const downloadTimeout = AbortSignal.timeout(240000);
 	try {
 		if (Number(request.headers.get("content-length")) > 24576)
 			throw new Error("Request too large");
@@ -182,12 +194,15 @@ async function importModel(
 		const source = parseShareLink(body.url);
 		const { rooms, textures } = await fetchPublicModel(
 			source,
-			AbortSignal.any([signal, AbortSignal.timeout(240000)]),
+			AbortSignal.any([signal, downloadTimeout]),
 			() => false,
-			(stage) => {
-				if (stage) progress(stage);
+			(nextStage) => {
+				if (!nextStage) return;
+				stage = nextStage;
+				progress(stage);
 			},
 		);
+		stage = "validation";
 		const textureIds = new Set(
 			textures.map((texture: { id: string }) => texture.id),
 		);
@@ -211,9 +226,10 @@ async function importModel(
 		if ([...referencedTextures].some((id) => !textureIds.has(String(id))))
 			throw new Error("INCOMPLETE_MODEL");
 		if (!(await allowed()))
-			return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+			return importAccessDenied();
 		signal.throwIfAborted();
-		progress("saving");
+		stage = "saving";
+		progress(stage);
 		const result = await saveTrialModel(
 			source.orderId,
 			source.name,
@@ -229,49 +245,49 @@ async function importModel(
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "";
+		const fail = (status: number, error: string) =>
+			NextResponse.json({ error }, { status });
+		if (message === "Request too large")
+			return fail(413, "Link terlalu panjang. Salin satu link share langsung dari LBY dan tempel tanpa teks tambahan.");
+		if (message === "Share link expired")
+			return fail(400, "Link share LBY sudah kedaluwarsa. Buat atau minta link share baru, lalu tempel link tersebut.");
+		if (stage === "link")
+			return fail(400, "Link share LBY tidak valid. Salin link share lengkap dari menu Bagikan di LBY, termasuk bagian setelah tanda #.");
+		if (downloadTimeout.aborted && stage !== "saving")
+			return fail(504, "Pengambilan data dari LBY melewati batas waktu. Pastikan model bisa dibuka dari link share di LBY, lalu coba import kembali.");
 		if (message === "NO_PANEL_SERIAL")
-			return NextResponse.json(
-				{
-					error:
-						"Serial panel belum tersedia untuk model ini. Periksa data di LBY, lalu coba import kembali. Model aktif tetap digunakan.",
-				},
-				{ status: 422 },
-			);
-		if (message === "MODEL_TOO_LARGE")
-			return NextResponse.json(
-				{ error: "Model terlalu besar untuk penyimpanan Ver2." },
-				{ status: 413 },
-			);
-		if (message.includes("MISSING_RENDER_MAPPING:"))
-			return NextResponse.json(
-				{
-					error: `${message.split("MISSING_RENDER_MAPPING:")[1]} serial tidak memiliki panel 3D. Model aktif tidak berubah.`,
-				},
-				{ status: 422 },
-			);
+			return fail(422, "Serial panel belum tersedia untuk model ini. Lengkapi serial panel di LBY, lalu coba import kembali.");
+		if (message === "MODEL_TOO_LARGE" || message === "Response too large")
+			return fail(413, "Data model melebihi batas ukuran import Ver2. Minta drafter menyiapkan model yang lebih ringan, lalu gunakan link share model tersebut.");
+		const missingPanels = /^MISSING_RENDER_MAPPING:(\d+)$/.exec(message)?.[1];
+		if (missingPanels)
+			return fail(422, `${missingPanels} serial tidak memiliki panel 3D. Cocokkan serial tersebut dengan panel pada model di LBY, lalu bagikan dan import ulang model.`);
 		if (
-			message.includes("DUPLICATE_SERIAL_MAPPING") ||
-			message.includes("DUPLICATE_RENDER_MAPPING")
+			message === "DUPLICATE_SERIAL_MAPPING" ||
+			message === "DUPLICATE_RENDER_MAPPING" ||
+			message === "DUPLICATE_MODEL_ID"
 		)
-			return NextResponse.json(
-				{
-					error:
-						"Mapping serial atau panel 3D duplikat. Model aktif tidak berubah.",
-				},
-				{ status: 422 },
-			);
-		if (message === "INCOMPLETE_MODEL" || message === "DUPLICATE_MODEL_ID")
-			return NextResponse.json(
-				{
-					error:
-						"Data model, texture, atau mapping panel tidak lengkap. Model aktif tidak berubah.",
-				},
-				{ status: 422 },
-			);
-		return NextResponse.json(
-			{ error: "Import gagal. Periksa link LBY dan coba lagi." },
-			{ status: 400 },
-		);
+			return fail(422, "Data ruang, serial, atau panel 3D terduplikasi. Minta drafter memperbaiki data model di LBY, lalu bagikan dan import ulang model.");
+		if (message === "INCOMPLETE_MODEL")
+			return fail(422, "Tekstur yang dipakai model tidak lengkap. Pastikan semua tekstur tersedia di LBY, lalu bagikan dan import ulang model.");
+		if (message === "Unsupported or oversized texture")
+			return fail(422, "Ada tekstur yang formatnya tidak didukung atau lebih dari 8 MiB. Gunakan PNG, JPEG, atau WebP dengan ukuran maksimal 8 MiB per tekstur.");
+		if (message === "Invalid panel mapping")
+			return fail(422, "Data serial panel tidak cocok dengan model 3D. Periksa serial dan pasangan panelnya di LBY sebelum import ulang.");
+		switch (stage) {
+			case "downloading":
+				return fail(502, "Model 3D gagal diunduh dari LBY. Buka link share di LBY. Jika model tidak terbuka, minta link baru. Jika terbuka, coba import lagi.");
+			case "panels":
+				return fail(502, "Daftar panel gagal diambil dari LBY. Pastikan daftar panel tersedia di LBY, lalu coba lagi.");
+			case "rooms":
+				return fail(422, "Data ruang atau geometri panel tidak bisa diproses. Minta drafter memeriksa model 3D di LBY, lalu bagikan dan import ulang model.");
+			case "textures":
+				return fail(502, "Tekstur gagal diunduh dari LBY. Pastikan tekstur tampil di model LBY, lalu coba import kembali.");
+			case "saving":
+				return fail(500, "Penyimpanan versi belum bisa dikonfirmasi. Muat ulang daftar model sebelum mencoba lagi. Hubungi admin jika masalah berulang.");
+			default:
+				return fail(500, "Pemeriksaan akhir model gagal. Coba import kembali dan hubungi admin jika masalah berulang.");
+		}
 	}
 }
 

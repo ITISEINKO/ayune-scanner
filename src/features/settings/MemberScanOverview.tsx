@@ -32,12 +32,12 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 	const { data, isPending, isError, refetch } = useQuery({
 		queryKey: memberId
 			? ["member-scan-summary", memberId, period]
-			: ["profile", "scan-summary"],
+			: ["profile", "scan-summary", period],
 		staleTime: 0,
 		queryFn: async ({ signal }): Promise<MemberScanSummary> => {
 			const url = memberId
 				? `/api/panel/members/summary?${new URLSearchParams({ user_id: memberId, period })}`
-				: "/api/profile/scan-summary";
+				: `/api/profile/scan-summary?period=${period}`;
 			const response = await fetch(url, {
 				cache: "no-store",
 				signal,
@@ -126,7 +126,7 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 								</p>
 								<p className="mt-1 text-xs text-muted-foreground">
 									{!memberId ? (
-										"7 hari terakhir"
+										`${data.days.length} hari terakhir`
 									) : (
 										<>
 											Rata-rata {data.days.length} hari{" "}
@@ -143,7 +143,7 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 							<p className="text-sm text-muted-foreground">
 								{memberId
 									? `Belum ada scan dalam ${data.days.length} hari terakhir.`
-									: "Belum ada scan dalam 7 hari terakhir."}
+									: `Belum ada scan dalam ${data.days.length} hari terakhir.`}
 							</p>
 						)}
 						<section
@@ -155,10 +155,9 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 									id="member-daily-scans-heading"
 									className="text-xs font-bold tracking-wide text-muted-foreground uppercase"
 								>
-									{memberId ? "Scan per hari" : "7 hari terakhir"}
+									Scan per hari
 								</h3>
-								{memberId && (
-									<div
+								<div
 										className="flex rounded-lg bg-muted p-0.5"
 										role="group"
 										aria-label="Periode grafik scan per hari"
@@ -177,7 +176,6 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 											</Button>
 										))}
 									</div>
-								)}
 							</div>
 							<div className="rounded-3xl bg-card p-4">
 								<div
@@ -304,7 +302,7 @@ export function MemberScanOverview({ memberId }: { memberId?: string }) {
 							Berdasarkan scan berhasil yang tercatat. Waktu dalam WIB;{" "}
 							{memberId
 								? `grafik harian untuk ${data.days.length} hari terakhir; total dan status sepanjang waktu.`
-								: "grafik harian untuk 7 hari terakhir; total per status sepanjang waktu."}
+								: `grafik harian untuk ${data.days.length} hari terakhir; total per status sepanjang waktu.`}
 						</p>
 					</>
 				)

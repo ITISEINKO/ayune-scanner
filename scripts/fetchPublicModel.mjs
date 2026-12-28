@@ -155,9 +155,12 @@ function prepare(model, orderId, panels = []) {
 			const color = Number.isInteger(model?.color) && model.color >= 0 && model.color <= 0xffffff ? model.color : null;
 			const faceAxis = { '00': [0, 0, 1], '01': [1, 0, 0], '02': [0, -1, 0] }[model?.plankType];
 			const world = faceAxis && worldMatrix(model, models);
-			let hplFrontNormal;
-			if (world) {
+			// Same rule as LBY's double-face view: plankComposeKind '01' puts side 1 on the back, '99' or missing means either side (empty array).
+			const eitherSide = !['00', '01'].includes(model?.plankComposeKind);
+			let hplFrontNormal = faceAxis && eitherSide ? [] : undefined;
+			if (world && !eitherSide) {
 				const direction = new THREE.Vector3().fromArray(faceAxis);
+				if (model.plankComposeKind === '01') direction.negate();
 				if (world.determinant() < 0) direction.applyMatrix3(new THREE.Matrix3().setFromMatrix4(world)).normalize();
 				else { const rotation = new THREE.Quaternion(); world.decompose(new THREE.Vector3(), rotation, new THREE.Vector3()); direction.applyQuaternion(rotation).normalize(); }
 				hplFrontNormal = direction.toArray();

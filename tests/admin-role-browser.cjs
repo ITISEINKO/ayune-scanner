@@ -92,26 +92,40 @@ const { chromium, expect } = require("@playwright/test");
 				await expect(page.getByRole("heading", { name: "Pengguna & aktivitas" })).toBeVisible();
 				await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(5);
 				if (role === "ADMIN") {
-					await page.goto(`${base}/admin/settings`);
-					let releaseProfile;
-					const profileGate = new Promise((resolve) => { releaseProfile = resolve; });
-					const holdProfile = async (route) => {
-						if (route.request().headers()["next-router-prefetch"]) return route.continue();
-						await profileGate;
-						await route.continue();
-					};
-					await page.route("**/admin/profile*", holdProfile);
 					const profileLink = page.getByRole("navigation").getByRole("link", { name: "Profile", exact: true });
-					const navigation = profileLink.click();
-					await expect(profileLink.locator("[data-navigation-pending]")).toBeVisible();
-					await expect(profileLink).not.toHaveAttribute("aria-current", "page");
-					await expect(page.getByRole("navigation").getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
-					assert(!await profileLink.evaluate((link) => link.className.includes("bg-white/10")), "pending destination must not look active");
-					releaseProfile();
-					await navigation;
-					await expect(page).toHaveURL(`${base}/admin/profile`);
-					await expect(profileLink.locator("[data-navigation-pending]")).toHaveCount(0);
-					await page.unroute("**/admin/profile*", holdProfile);
+					const settingsLink = page.getByRole("navigation").getByRole("link", { name: "Settings", exact: true });
+					const pending = profileLink.locator("[data-navigation-pending]");
+					const isHighlighted = (link) => link.evaluate((element) => element.classList.contains("bg-primary-foreground/10"));
+					// Prefetched: the loading page opens at once. Prefetch still running (slow network): the link shows a spinner instead.
+					for (const prefetched of [true, false]) {
+						let releaseProfile;
+						const profileGate = new Promise((resolve) => { releaseProfile = resolve; });
+						const holdProfile = async (route) => {
+							if (prefetched && route.request().headers()["next-router-prefetch"]) return route.continue();
+							await profileGate;
+							await route.continue();
+						};
+						await page.route("**/admin/profile*", holdProfile);
+						await page.goto(`${base}/admin/settings`, { waitUntil: prefetched ? "networkidle" : "load" });
+						const navigation = profileLink.click();
+						if (prefetched) {
+							await expect(page.getByText("Memuat…").first()).toBeVisible();
+							await expect(profileLink).toHaveAttribute("aria-current", "page");
+							await expect(pending).toHaveCount(0);
+						} else {
+							await expect(pending).toBeVisible();
+							await expect(profileLink).not.toHaveAttribute("aria-current", "page");
+							await expect(settingsLink).toHaveAttribute("aria-current", "page");
+							assert(await isHighlighted(settingsLink), "current page stays highlighted while pending");
+							assert(!await isHighlighted(profileLink), "pending destination must not look active");
+						}
+						releaseProfile();
+						await navigation;
+						await expect(page).toHaveURL(`${base}/admin/profile`);
+						await expect(page.getByText("test-user@example.test", { exact: true })).toBeVisible();
+						await expect(pending).toHaveCount(0);
+						await page.unroute("**/admin/profile*", holdProfile);
+					}
 					await page.goto(`${base}/admin/users`);
 				}
 				await page.getByRole("link", { name: "Lihat detail Highest Role", exact: true }).click();
@@ -149,9 +163,6 @@ const { chromium, expect } = require("@playwright/test");
 				await expect(page.getByRole("heading", { name: "Model LBY 3D Ver2", exact: true })).toBeVisible();
 				await expect(page.locator("header").getByText("Admin", { exact: true })).toBeVisible();
 				assert.deepEqual(await page.getByRole("navigation").getByRole("link").allTextContents(), ["Home", "Projects", "Scan", "Settings", "Profile"]);
-				await page.goto(`${base}/panel-location?project=z96buhry4p&barcode=15370046376`);
-				await page.getByRole("link", { name: "Kembali ke model", exact: true }).click();
-				await expect(page).toHaveURL(`${base}/admin/import-3d`);
 				if (role === "SUPER_ADMIN") {
 					await db.execute({ sql: 'UPDATE "user" SET can_import_lby=0 WHERE id=?', args: ["test-user"] });
 					await page.reload();

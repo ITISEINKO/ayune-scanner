@@ -105,9 +105,6 @@ export const panelDoorCorners = (
 	});
 };
 
-export const panelLocationUrl = (project: string, barcode: string) =>
-	`/panel-location?${new URLSearchParams({ project, barcode })}`;
-
 const BOX_FACES = [
 	[0, 1, 2, 3],
 	[4, 5, 6, 7],

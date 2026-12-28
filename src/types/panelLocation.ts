@@ -34,8 +34,6 @@ export type ManualPanelItem = {
 	nama: string;
 	serial_number: string;
 	status: string | null;
-	location: PanelLocationView | null;
-	location_error?: string;
 	project_name?: string | null;
 	project_id?: string | null;
 };

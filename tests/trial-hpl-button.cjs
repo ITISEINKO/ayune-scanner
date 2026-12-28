@@ -4,11 +4,16 @@ const { runInNewContext } = require('node:vm');
 const ts = require('typescript');
 const values = [];
 let cursor = 0, calls = [], success = '';
+let importResponse;
 const component = { exports: {} };
 const jsx = (type, props, key) => ({ type, props, key });
 runInNewContext(ts.transpileModule(readFileSync('src/features/import/Import3DPage.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-	module: component, exports: component.exports, URLSearchParams, Date, AbortController,
-	fetch: async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ models: [], syncedAt: '2026-11-20T03:00:00.000Z', panels: [{ syncedAt: '2026-11-20T03:00:00.000Z' }] }) }; },
+	module: component, exports: component.exports, URLSearchParams, Date, AbortController, AbortSignal, TextDecoderStream,
+	fetch: async (url, init) => {
+		calls.push({ url, init });
+		if (url === '/api/admin/trial-3d-import' && init?.method === 'POST') return importResponse;
+		return { ok: true, json: async () => ({ models: [], syncedAt: '2026-11-20T03:00:00.000Z', panels: [{ syncedAt: '2026-11-20T03:00:00.000Z' }] }) };
+	},
 	require: (id) => {
 		if (id === 'react') return { useState: (initial) => { const index = cursor++; if (!(index in values)) values[index] = initial; return [values[index], (value) => { values[index] = typeof value === 'function' ? value(values[index]) : value; }]; }, useRef: () => ({ current: null }), useEffect: () => {} };
 		if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
@@ -56,3 +61,23 @@ setImmediate(() => {
 	assert.deepEqual(JSON.parse(request.init.body), { id: '123', revision: null, expected: 'active' });
 	console.log('Trial HPL button uses active revision and shows loading and success');
 });
+
+(async () => {
+	await new Promise((resolve) => setImmediate(resolve));
+	const url = 'https://www.lbyerp.com/#/cadVisitor';
+	values[0] = url;
+	const submit = () => nodes(render()).find((node) => node.type === 'form').props.onSubmit({ preventDefault() {} });
+	const errorAlert = () => nodes(render()).find((node) => node.type === 'Alert' && node.props.variant === 'destructive');
+	const streamHeaders = { 'content-type': 'application/x-ndjson' };
+	importResponse = new Response('{"error":"Link share LBY sudah kedaluwarsa. Buat link share baru."}\n', { headers: streamHeaders });
+	await submit();
+	assert.match(JSON.stringify(errorAlert()), /kedaluwarsa.*Buat link share baru/);
+	const input = nodes(render()).find((node) => node.props?.id === 'trial-lby-url');
+	assert.equal(input.props.value, url);
+	input.props.onChange({ target: { value: url + '?updated' } });
+	assert.equal(errorAlert(), undefined);
+	importResponse = new Response('{"stage":"saving"}\n', { headers: streamHeaders });
+	await submit();
+	assert.match(JSON.stringify(errorAlert()), /Menyimpan versi.*Muat ulang halaman/);
+	console.log('Trial import form displays actionable errors, preserves the link, and handles interrupted saving');
+})().catch((error) => { console.error(error); process.exitCode = 1; });
